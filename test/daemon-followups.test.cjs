@@ -263,6 +263,23 @@ function startStubOldDaemon() {
     check('erro de http antigo (outro pid) não derruba a troca', r.ok === true && r.pid === 9, r);
   }
 
+  // 7b · sem daemon anterior, o registro de erro de um processo morto não vale como falha do novo
+  {
+    let spawnedNew = false;
+    const deadRecord = { error: 'porta fixa ocupada', pid: 2147483000, version: VERSION };
+    const r = await DC.swapDaemon({
+      token: 'tok', endpoint: 'x', expectedVersion: VERSION, pollMs: 1, bootTimeoutMs: 2000,
+      sleepFn: async () => {},
+      isAliveFn: (pid) => pid === 9,
+      readEndpointFn: () => (spawnedNew ? { port: 7, pid: 9, version: VERSION } : null),
+      readEndpointRecordFn: () => (spawnedNew ? null : deadRecord),
+      healthFn: async () => (spawnedNew ? { version: VERSION, pid: 9 } : null),
+      connectFn: async (method) => (method === 'hello' && spawnedNew ? { ok: true, result: { packageVersion: VERSION } } : { ok: false }),
+      spawnFn: () => { spawnedNew = true; },
+    });
+    check('registro de erro de processo morto não derruba a troca sem daemon anterior', r.ok === true && r.pid === 9, r);
+  }
+
   // 8 · SessionStart: daemon velho que ignora o shutdown e não tem handshake é trocado
   {
     const stub = await startStubOldDaemon();

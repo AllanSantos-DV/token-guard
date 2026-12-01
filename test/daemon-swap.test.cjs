@@ -188,7 +188,7 @@ const logLines = () => {
           if (phase === 'old') return { ok: true, result: { packageVersion: '1.0.0' } };
           return phase === 'new' ? { ok: true, result: { packageVersion: newVersion } } : { ok: false };
         },
-        isAliveFn: (pid) => pid === 11 && phase === 'old',
+        isAliveFn: (pid) => (pid === 11 && phase === 'old') || (pid === 44 && phase === 'new'),
         killFn: (pid) => { killed.push(pid); if (killWorks) phase = 'gone'; },
         spawnFn: () => { if (phase === 'gone') phase = 'new'; },
       },

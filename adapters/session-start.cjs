@@ -22,7 +22,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const P = require('../lib/payload.cjs');
 const { tryDaemon, swapDaemon, connectOnce } = require('../lib/daemon-client.cjs');
-const { inspectCodex } = require('../lib/daemon-status.cjs');
+const { inspectCodex, registeredPorts } = require('../lib/daemon-status.cjs');
 const { checkHandshake, daemonIsNewer } = require('../lib/daemon-lifecycle.cjs');
 const AU = require('../lib/auto-update.cjs');
 const DR = require('../lib/dupread.cjs');
@@ -153,7 +153,10 @@ async function main() {
   const wasDown = await daemonWasDown();
   const problem = await ensureDaemon();
   if (problem) {
-    messages.push(`token-guard: ${problem} — os hooks http vão falhar aberto (ferramentas sem guard) até o daemon subir.`);
+    const httpMode = registeredPorts(DH.claudeSettingsPath()).ports.length > 0;
+    messages.push(httpMode
+      ? `token-guard: ${problem} — os hooks http vão falhar aberto (ferramentas sem guard) até o daemon subir.`
+      : `token-guard: ${problem} — o hook de comando segue decidindo sem o daemon; o guard continua valendo.`);
   } else if (wasDown) {
     const port = await revivedHttp();
     if (port) messages.push(`token-guard: o daemon estava fora do ar e foi religado (porta ${port}); o guard voltou a valer.`);
