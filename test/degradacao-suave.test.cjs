@@ -90,6 +90,9 @@ console.log('\n  [activity]');
 
   const a1 = DS.activity({ daemon: up, codex: codexOk, targets: ['claude', 'codex'] });
   check('tudo de pé: ativo, sem motivo', a1.active === true && a1.reason === null, a1);
+  const viaComando = { ...up, verdict: 'hook de comando registrado (o daemon sobe sob demanda)', settings: { ports: [], command: true } };
+  const a1c = DS.activity({ daemon: viaComando, codex: codexOk, targets: ['claude'] });
+  check('hook de comando registrado e daemon de pé: ativo', a1c.active === true && a1c.reason === null, a1c);
   const a2 = DS.activity({ daemon: down, codex: codexOk, targets: ['claude'] });
   check('daemon fora do ar: inativo, o motivo nomeia o daemon', a2.active === false && /daemon/.test(a2.reason), a2);
   const a3 = DS.activity({ daemon: up, codex: codexBad, targets: ['claude', 'codex'] });

@@ -9,6 +9,7 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 - **Sessão do Claude Code não mostra mais `PreToolUse/PostToolUse hook failed: connect ECONNREFUSED` com o daemon fora do ar.** O hook http guarda a porta na URL do `settings.json` e, sem daemon, o Claude Code mostra o erro a cada chamada; só o início de uma sessão nova religava o daemon. O padrão do `init --target claude` passou a ser o hook de comando (`--hook-origin=token-guard`, nenhuma porta no `settings.json`): ele fala com o daemon por IPC, o sobe sob demanda e, se não houver daemon, decide em processo e libera em silêncio. O `SessionStart` (sobe o daemon, auto-update e aviso visível) segue registrado nos dois modos. `--http-hooks` mantém o hook http; `--command-hooks` continua aceito e não faz nada. O auto-update guarda `httpHooks` em vez de `commandHooks`.
+- `status` e a tela de setup reconhecem o hook de comando: com ele instalado e o daemon de pé, `ativo: sim` (antes dizia "sem hook http registrado" e `ativo: não`).
 - O daemon apaga `daemon-http.json` ao sair por ociosidade (só se o arquivo ainda for dele), em vez de deixar uma porta velha para trás. Quando o sucessor de uma troca sobe sem HTTP, `swapDaemon` volta a ler o motivo mesmo que o registro não tenha porta.
 
 ## [2.20.1] - 2026-11-27

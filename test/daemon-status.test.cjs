@@ -56,6 +56,11 @@ async function main() {
   fs.writeFileSync(empty, '{}');
   const r = await DS.inspect({ settingsFile: empty });
   check('inspect sem hook http registrado: veredito diz isso', /sem hook http registrado/.test(r.verdict), r.verdict);
+  const cmdFile = path.join(dir, 'comando.json');
+  fs.writeFileSync(cmdFile, JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: 'node "/h/token-guard/adapters/hook-cmd.cjs" --hook-origin=token-guard' }] }] } }));
+  check('registeredPorts reconhece o hook de comando do token-guard', DS.registeredPorts(cmdFile).command === true && DS.registeredPorts(cmdFile).ports.length === 0);
+  const rc = await DS.inspect({ settingsFile: cmdFile });
+  check('inspect com hook de comando: veredito é de hook de comando, não de falta de hook http', /hook de comando registrado/.test(rc.verdict), rc.verdict);
   fs.writeFileSync(file, JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: 'http', url: 'http://127.0.0.1:1/token-guard/pre' }] }] } }));
   const H = require('../adapters/daemon-http.cjs');
   fs.rmSync(H.endpointPath(), { force: true });
