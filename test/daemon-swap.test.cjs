@@ -231,7 +231,7 @@ const logLines = () => {
   fs.rmSync(DH.endpointPath(), { force: true });
 
   // 8 · init --target claude de ponta a ponta (autostart continua desligado; o swap é reaberto)
-  const runInit = () => spawnSync(process.execPath, [path.join(ROOT, 'install.cjs'), '--target', 'claude'], {
+  const runInit = () => spawnSync(process.execPath, [path.join(ROOT, 'install.cjs'), '--target', 'claude', '--http-hooks'], {
     encoding: 'utf8', timeout: 120000, windowsHide: true,
     env: { ...process.env, TOKEN_GUARD_NO_DAEMON_SWAP: '0' },
   });
@@ -246,7 +246,7 @@ const logLines = () => {
   const ep1 = DH.readEndpoint();
   // Assíncrono de propósito: spawnSync pararia o event loop e o medidor de fora não veria nada.
   const runInitAsync = () => new Promise((resolve) => {
-    const c = spawn(process.execPath, [path.join(ROOT, 'install.cjs'), '--target', 'claude'], {
+    const c = spawn(process.execPath, [path.join(ROOT, 'install.cjs'), '--target', 'claude', '--http-hooks'], {
       windowsHide: true, env: { ...process.env, TOKEN_GUARD_NO_DAEMON_SWAP: '0' },
     });
     let stdout = '';

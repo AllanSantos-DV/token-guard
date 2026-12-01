@@ -65,7 +65,7 @@ e é exatamente ela que este kit governa.
 | Adapter | Harness | Bloqueia? |
 |---|---|---|
 | `adapters/copilot-cli.mjs` | Copilot CLI / Copilot App (in-process, sub-milissegundo) | ✅ |
-| `adapters/hook-cmd.cjs` | Copilot CLI (`hooks.json`, alvo `repo`) e Claude Code com `--command-hooks` | ✅ |
+| `adapters/hook-cmd.cjs` | Copilot CLI (`hooks.json`, alvo `repo`) e Claude Code (padrão) | ✅ |
 | `adapters/daemon-http.cjs` | Claude Code — `PreToolUse`/`PostToolUse`/`UserPromptSubmit` como hook http no daemon, sem processo por chamada | ✅ |
 | `adapters/session-start.cjs` | Claude Code — `SessionStart` sobe o daemon antes da primeira ferramenta | — |
 | `adapters/subagent-start.cjs` | Claude Code — `SubagentStart` do scout injeta o bloco `subagente` do contrato | ❌ só injeta |
@@ -446,12 +446,12 @@ Quatro leituras honestas desses números:
 - **A primeira chamada da sessão era a cara** (1,2–1,4 s aqui): ela esperava o daemon
   subir. Desde a 2.6.0 o hook `SessionStart` sobe o daemon antes da primeira ferramenta.
 
-**Hook http do Claude Code (2.6.0).** Com `init --target claude`, o Claude Code faz POST
+**Hook http do Claude Code (2.6.0, opt-in com `--http-hooks`).** Com ele, o Claude Code faz POST
 do evento para o daemon já de pé — nenhum processo nasce por chamada. Medido em outra
 máquina (Windows, Node v24.14.1, sem o antivírus corporativo), mediana de 25, o mesmo
 `deny`: **hook http 1,4 ms** (p95 2,2) contra **hook de comando 108,8 ms** (p95 110,6).
 Na máquina corporativa da tabela acima, onde o piso de nascer um Node é 370–452 ms, a
-diferença tende a ser maior — meça na sua. `--command-hooks` volta ao modo antigo.
+diferença tende a ser maior — meça na sua. `--http-hooks` liga o hook http, que fica sem guard em silêncio com o daemon fora e mostra erro de conexão recusada na sessão; o padrão é o hook de comando.
 
 Duas defesas, nesta ordem:
 

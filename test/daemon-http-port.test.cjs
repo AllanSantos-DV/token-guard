@@ -235,6 +235,20 @@ async function stop(child) {
   check('SessionStart reaponta settings.json defasado', tgPorts().every((p) => p === moved), tgPorts());
   await stop(d);
 
+  // 4b · saída limpa (ocioso): o arquivo de porta some, sem deixar porta velha para trás
+  {
+    const idle = startDaemon(`${sid}-idle`, { TOKEN_GUARD_DAEMON_IDLE_MS: '1500' });
+    const own = await waitEndpoint((e) => e.pid === idle.pid);
+    check('o daemon ocioso registra a porta antes de sair', own && own.pid === idle.pid, own);
+    const exited = new Promise((r) => idle.once('exit', r));
+    await Promise.race([exited, sleep(30000)]);
+    check('saída limpa remove o arquivo de porta que era dele', idle.exitCode === 0 && !fs.existsSync(DH.endpointPath()), { code: idle.exitCode, file: fs.existsSync(DH.endpointPath()) });
+    DH.writeJsonAtomic(DH.endpointPath(), { port: 41999, pid: 2147483000 });
+    DH.removeEndpointIfOwned(process.pid);
+    check('arquivo de porta de outro pid (sucessor) não é apagado', fs.existsSync(DH.endpointPath()));
+    DH.writeJsonAtomic(DH.endpointPath(), { port: recorded });
+  }
+
   // 5 · porta fixa ocupada: fail-loud
   {
     writeSettings(recorded);

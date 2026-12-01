@@ -37,18 +37,18 @@ const reset = () => [AU.installStatePath(), AU.resultPath(), AU.logPath(), AU.lo
   // install.cjs grava o estado (mcp é o alvo de máquina mais leve)
   const inst = spawnSync(process.execPath, [path.join(__dirname, '..', 'install.cjs'), '--target', 'mcp'], { encoding: 'utf8', timeout: 60000 });
   check('install --target mcp sai 0', inst.status === 0, inst.stderr);
-  check('install registra os alvos de máquina', JSON.stringify(AU.readInstallState()) === '{"targets":["mcp"],"commandHooks":false}', AU.readInstallState());
+  check('install registra os alvos de máquina', JSON.stringify(AU.readInstallState()) === '{"targets":["mcp"],"httpHooks":false}', AU.readInstallState());
   const dry = spawnSync(process.execPath, [path.join(__dirname, '..', 'install.cjs'), '--target', 'claude', '--dry-run'], { encoding: 'utf8', timeout: 60000 });
   check('--dry-run não grava estado', dry.status === 0 && AU.readInstallState().targets.join() === 'mcp', AU.readInstallState());
 
-  AU.recordInstall({ targets: ['claude', 'repo'], commandHooks: true, version: LOCAL });
-  check('soma alvos, ignora repo, guarda --command-hooks',
-    JSON.stringify(AU.readInstallState()) === '{"targets":["claude","mcp"],"commandHooks":true}', AU.readInstallState());
+  AU.recordInstall({ targets: ['claude', 'repo'], httpHooks: true, version: LOCAL });
+  check('soma alvos, ignora repo, guarda --http-hooks',
+    JSON.stringify(AU.readInstallState()) === '{"targets":["claude","mcp"],"httpHooks":true}', AU.readInstallState());
 
   // comando
   const cmd = AU.buildCommand(NEXT, AU.readInstallState());
   check('comando usa o instalador da versão nova com os mesmos alvos',
-    cmd.cmd === 'npx' && cmd.args.join(' ') === `--yes @allansantos-dev/token-guard@${NEXT} init --target claude,mcp --command-hooks`, cmd);
+    cmd.cmd === 'npx' && cmd.args.join(' ') === `--yes @allansantos-dev/token-guard@${NEXT} init --target claude,mcp --http-hooks`, cmd);
   let threw = null;
   try { AU.buildCommand('1.0.0 & calc', { targets: ['claude'] }); } catch (e) { threw = e; }
   check('versão fora do semver é recusada (nada vai ao shell)', threw && /versão inválida/.test(threw.message), threw && threw.message);
@@ -256,7 +256,7 @@ const reset = () => [AU.installStatePath(), AU.resultPath(), AU.logPath(), AU.lo
   check('TOKEN_GUARD_AUTO_UPDATE=off → desligado, mas segue checando a versão', r.status === 'skipped' && r.reason === 'desligado' && checked === 1, { r, checked });
   const noteOff = AU.availableNotice(LOCAL);
   check('auto-update off → aviso manda atualizar à mão com os alvos registrados (init sem --target cairia no alvo repo)',
-    /desligado — atualize à mão: npx --yes @allansantos-dev\/token-guard@99\.0\.0 init --target claude,mcp --command-hooks /.test(noteOff || ''), noteOff);
+    /desligado — atualize à mão: npx --yes @allansantos-dev\/token-guard@99\.0\.0 init --target claude,mcp --http-hooks /.test(noteOff || ''), noteOff);
   check('comando manual sem registro usa o alvo de reserva', (() => {
     const saved = fs.readFileSync(AU.installStatePath(), 'utf8');
     fs.rmSync(AU.installStatePath(), { force: true });
@@ -330,7 +330,7 @@ const reset = () => [AU.installStatePath(), AU.resultPath(), AU.logPath(), AU.lo
   const claudePkg = path.join(process.env.HOME, '.claude', 'token-guard', 'package.json');
   fs.mkdirSync(path.dirname(claudePkg), { recursive: true });
   fs.writeFileSync(claudePkg, JSON.stringify({ version: LOCAL }));
-  AU.recordInstall({ targets: ['claude', 'codex'], commandHooks: false, version: LOCAL });
+  AU.recordInstall({ targets: ['claude', 'codex'], httpHooks: false, version: LOCAL });
   ran = null;
   r = await AU.run({ checkForUpdate: realCheck, runInstaller: (c) => { ran = c; return { status: 0 }; }, pruneOldVersions: () => {} });
   check('alvo registrado sem cópia no disco não força reinstalação', r.status === 'skipped' && ran === null, r);
@@ -363,7 +363,7 @@ const reset = () => [AU.installStatePath(), AU.resultPath(), AU.logPath(), AU.lo
   // CODEX_HOME do init vale para o auto-update, que roda sem ele no ambiente (SessionStart do Claude).
   const customCodex = path.join(process.env.HOME, 'codex-custom');
   process.env.CODEX_HOME = customCodex;
-  AU.recordInstall({ targets: ['codex'], commandHooks: false, version: LOCAL });
+  AU.recordInstall({ targets: ['codex'], httpHooks: false, version: LOCAL });
   delete process.env.CODEX_HOME;
   check('init registra o CODEX_HOME resolvido', AU.readInstallState().codexHome === customCodex, AU.readInstallState());
   fs.mkdirSync(path.join(customCodex, 'token-guard'), { recursive: true });

@@ -152,14 +152,15 @@ console.log('\n  [perfil limpo: o instalador não grava porta de daemon que não
     cwd: home, encoding: 'utf8', timeout: 60000,
     env: { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), TOKEN_GUARD_NO_AUTOSTART: '1', TOKEN_GUARD_NO_DAEMON_SWAP: '1', TOKEN_GUARD_UPDATE_CHECK: 'off' },
   });
-  let urls = [];
+  let hooks = [];
   try {
     const s = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8'));
-    urls = Object.values(s.hooks).flat().flatMap((e) => e.hooks).filter((h) => h.type === 'http').map((h) => h.url);
+    hooks = Object.values(s.hooks).flat().flatMap((e) => e.hooks);
   } catch { /* checado abaixo */ }
+  const tgHooks = hooks.filter((h) => /token-guard/.test(JSON.stringify(h)));
   check('perfil limpo: instalou sem erro', run.status === 0, run.stdout.slice(-300) + run.stderr.slice(-300));
-  check('perfil limpo: os hooks http declaram a origem e o arquivo de porta, na porta 0 até o daemon subir',
-    urls.length === 3 && urls.every((u) => /:0\/token-guard\/(pre|post|prompt)\?hook-origin=token-guard&port-file=~\/\.token-guard\/daemon-http\.json$/.test(u)), urls);
+  check('perfil limpo: nenhum hook do Claude Code guarda porta nem é http; todos são de comando com a origem declarada',
+    tgHooks.length >= 4 && tgHooks.every((h) => h.type === 'command' && /--hook-origin=token-guard\s*$/.test(h.command) && !/:\d{2,5}\b/.test(h.command)), tgHooks);
   const toml = fs.readFileSync(path.join(home, '.codex', 'config.toml'), 'utf8');
   check('perfil limpo: o servidor MCP do Codex também nasce na porta 0, reapontada pelo daemon', /\[mcp_servers\.token-guard\][^[]*url = "http:\/\/127\.0\.0\.1:0\/token-guard\/mcp"/.test(toml), toml.slice(0, 300));
   const st = statusIn(home, ['--json']);

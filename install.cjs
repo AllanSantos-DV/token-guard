@@ -12,10 +12,12 @@
  *             latência sub-milissegundo, e ainda expõe token_audit e token_guard_status.
  *
  *   claude    ~/.claude/token-guard/ + merge em ~/.claude/settings.json
- *             PreToolUse/PostToolUse/UserPromptSubmit como hook http servido pelo
- *             daemon (sem processo por chamada) + SessionStart de comando que sobe
- *             o daemon. Bloqueio real. --command-hooks volta ao hook de comando,
- *             que paga o cold start do Node (meça com bench/latency.cjs).
+ *             PreToolUse/PostToolUse/UserPromptSubmit como hook de comando que fala
+ *             com o daemon por IPC e, com o daemon fora, decide em processo e libera
+ *             em silêncio; nenhuma porta fica no settings.json. SessionStart de comando
+ *             sobe o daemon e roda o auto-update. Bloqueio real. --http-hooks troca
+ *             por hook http servido pelo daemon (sem processo por chamada, mas com
+ *             a porta na URL: conexão recusada aparece como erro de hook).
  *
  *   cursor    ~/.cursor/token-guard/ + merge em ~/.cursor/hooks.json
  *             preToolUse (Cursor recente: as 4 regras) + beforeReadFile /
@@ -63,8 +65,8 @@ const HOME = os.homedir();
 const argv = process.argv.slice(2);
 const DRY = argv.includes('--dry-run');
 const FORCE = argv.includes('--force');
-/** Claude Code: hooks de comando (um Node por chamada) em vez de http no daemon. */
-const COMMAND_HOOKS = argv.includes('--command-hooks');
+/** Claude Code: hook http no daemon (porta na URL) em vez do hook de comando, que é o padrão. */
+const HTTP_HOOKS = argv.includes('--http-hooks');
 /** Autostart do daemon no logon (tarefa/unidade do sistema): só por pedido explícito do usuário. */
 const AUTOSTART = argv.includes('--autostart');
 
@@ -344,14 +346,20 @@ function registerClaudeHttp(settings, dir) {
     PreToolUse: { matcher: MATCHER_CLAUDE, hooks: [http('pre')] },
     PostToolUse: { hooks: [http('post')] },
     UserPromptSubmit: { hooks: [http('prompt')] },
-    SessionStart: { hooks: [{ type: 'command', command: nodeCmd(path.join(dir, 'adapters', 'session-start.cjs')), timeout: 15 }] },
   };
   for (const [event, entry] of Object.entries(wanted)) {
     settings.hooks[event] = [...withoutHooks(settings.hooks[event], isTokenGuardHook), entry];
   }
+  registerSessionStart(settings, dir);
   if (Array.isArray(settings.allowedHttpHookUrls) && !settings.allowedHttpHookUrls.some((u) => String(u).includes('127.0.0.1'))) {
-    notes.push(`claude   · allowedHttpHookUrls está definido e não inclui http://127.0.0.1:*/token-guard/* — adicione, ou reinstale com --command-hooks.`);
+    notes.push(`claude   · allowedHttpHookUrls está definido e não inclui http://127.0.0.1:*/token-guard/* — adicione, ou reinstale sem --http-hooks.`);
   }
+}
+
+/** SessionStart de comando: sobe o daemon, roda o auto-update e relata o resultado; vale nos dois modos. */
+function registerSessionStart(settings, dir) {
+  const entry = { hooks: [{ type: 'command', command: nodeCmd(path.join(dir, 'adapters', 'session-start.cjs')), timeout: 15 }] };
+  settings.hooks.SessionStart = [...withoutHooks(settings.hooks.SessionStart, isTokenGuardHook), entry];
 }
 
 /**
@@ -391,15 +399,11 @@ function installClaudeScout(base) {
   copyFile(from, to, base);
 }
 
-/** Modo comando: some com o http e o SessionStart do token-guard (volta do modo http). */
+/** Modo comando: some com o http do token-guard (volta do modo http). */
 function unregisterClaudeHttp(settings) {
   const isTgHttp = (h) => h?.type === 'http' && isTokenGuardHook(h);
   for (const event of ['PreToolUse', 'PostToolUse', 'UserPromptSubmit']) {
     if (Array.isArray(settings.hooks[event])) settings.hooks[event] = withoutHooks(settings.hooks[event], isTgHttp);
-  }
-  if (Array.isArray(settings.hooks.SessionStart)) {
-    settings.hooks.SessionStart = withoutHooks(settings.hooks.SessionStart, isTokenGuardHook);
-    if (!settings.hooks.SessionStart.length) delete settings.hooks.SessionStart;
   }
 }
 
@@ -675,7 +679,7 @@ function installClaude() {
   const settings = readJson(settingsPath) || {};
   if (!settings.hooks || typeof settings.hooks !== 'object') settings.hooks = {};
 
-  if (!COMMAND_HOOKS) {
+  if (HTTP_HOOKS) {
     const before = JSON.stringify(settings);
     registerClaudeHttp(settings, dir);
     registerSubagentStart(settings, dir);
@@ -832,10 +836,13 @@ function installClaude() {
     }
   }
 
+  const sessionBefore = JSON.stringify(settings.hooks.SessionStart);
+  registerSessionStart(settings, dir);
+  const sessionChanged = JSON.stringify(settings.hooks.SessionStart) !== sessionBefore;
   const subChanged = registerSubagentStart(settings, dir);
-  if (strippedHttp || subChanged) {
+  if (strippedHttp || subChanged || sessionChanged) {
     writeJson(settingsPath, settings, base,
-      strippedHttp ? 'settings.json  (hooks http do token-guard removidos: modo comando)' : 'settings.json  (SubagentStart do scout)');
+      strippedHttp ? 'settings.json  (hooks http do token-guard removidos: modo comando)' : 'settings.json  (SessionStart e SubagentStart)');
   }
   installClaudeScout(base);
   writeGlobalConfig(base, base);
@@ -1165,10 +1172,10 @@ for (const t of targets) {
 // reinstala quando sai versão nova, com hooks/MCP já na config nova.
 if (!DRY && targets.some((t) => t !== 'repo')) {
   require('./lib/auto-update.cjs').recordInstall({
-    targets, commandHooks: COMMAND_HOOKS, version: require('./package.json').version,
+    targets, httpHooks: HTTP_HOOKS, version: require('./package.json').version,
   });
-  // Só o SessionStart do hook http do Claude Code dispara o auto-update.
-  if (targets.includes('claude') && !COMMAND_HOOKS) {
+  // Só o SessionStart do Claude Code dispara o auto-update.
+  if (targets.includes('claude')) {
     notes.push('update   · auto-update ligado: a cada início de sessão do Claude Code, versão nova é instalada ' +
       'nestes mesmos alvos (desliga com TOKEN_GUARD_AUTO_UPDATE=off).');
   } else {

@@ -211,7 +211,7 @@ console.log('\n  [máquina] preservação de assets do usuário');
   fs.rmSync(emptyRepo, { recursive: true, force: true });
 }
 
-console.log('\n  [claude] hook http no daemon (A16) + SessionStart (A17)');
+console.log('\n  [claude] hook http opt-in (--http-hooks) + SessionStart');
 {
   const repo = mkrepo('host-http');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-home-http-'));
@@ -230,7 +230,7 @@ console.log('\n  [claude] hook http no daemon (A16) + SessionStart (A17)');
     UserPromptSubmit: [{ hooks: [{ type: 'command', command: live('prompt-hook.cjs') }] }],
   } }), 'utf8');
 
-  const r = runInstall(['--target', 'claude', repo], ENV);
+  const r = runInstall(['--target', 'claude', '--http-hooks', repo], ENV);
   check('instalação http sai 0', r.status === 0, r.stderr);
   const st = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
   const token = fs.existsSync(tokenPath) ? fs.readFileSync(tokenPath, 'utf8').trim() : '';
@@ -255,16 +255,24 @@ console.log('\n  [claude] hook http no daemon (A16) + SessionStart (A17)');
     JSON.stringify(st.hooks));
 
   const before = fs.readFileSync(settingsPath, 'utf8');
-  runInstall(['--target', 'claude', repo], ENV);
+  runInstall(['--target', 'claude', '--http-hooks', repo], ENV);
   check('reinstalação http é idempotente (settings.json idêntico, token mantido)',
     fs.readFileSync(settingsPath, 'utf8') === before && fs.readFileSync(tokenPath, 'utf8').trim() === token);
 
-  runInstall(['--target', 'claude', '--command-hooks', repo], ENV);
+  runInstall(['--target', 'claude', repo], ENV);
   const back = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
   const all = JSON.stringify(back.hooks);
-  check('--command-hooks volta ao modo comando: sem http do token-guard, sem SessionStart dele',
-    !/\/token-guard\/(pre|post|prompt)"/.test(all) &&!JSON.stringify(back.hooks.SessionStart || []).includes('token-guard') &&
+  check('padrão é o hook de comando: sem http nem porta do token-guard em lugar nenhum do settings.json',
+    !/\/token-guard\/(pre|post|prompt)/.test(all) && !/127\.0\.0\.1:\d+\/token-guard/.test(JSON.stringify(back)) &&
     all.includes('hook-cmd.cjs') && all.includes('post-hook.cjs') && all.includes('prompt-hook.cjs'), all);
+  const cmds = ['PreToolUse', 'PostToolUse', 'UserPromptSubmit', 'SessionStart'].flatMap((ev) => (back.hooks[ev] || []).flatMap((e) => e.hooks || []))
+    .filter((h) => h.type === 'command' && /token-guard/.test(h.command));
+  check('todo hook de comando do token-guard declara --hook-origin=token-guard', cmds.length >= 4 && cmds.every((h) => /--hook-origin=token-guard\s*$/.test(h.command)), cmds);
+  check('o SessionStart (auto-update e aviso visível) segue registrado no modo comando',
+    /session-start\.cjs/.test(JSON.stringify(back.hooks.SessionStart || [])), back.hooks.SessionStart);
+  check('forasteiros preservados na volta ao modo comando', JSON.stringify(back.hooks.PreToolUse).includes('8765/hooks/pretool') && all.includes('outro/pos.cjs'), all);
+  const stateFile = JSON.parse(fs.readFileSync(path.join(home, '.token-guard', 'install-state.json'), 'utf8'));
+  check('install-state guarda que o modo http não foi pedido', stateFile.httpHooks === false, stateFile);
 }
 
 console.log('\n  [codex] ponte mcp_tool -> servidor MCP do token-guard');

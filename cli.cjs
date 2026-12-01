@@ -259,7 +259,7 @@ function help() {
                           --mode off    grava a config global desligada (warn foi aposentado: vale block)
                           --dry-run     simula, não escreve nada
                           --force       sobrescreve config já existente
-                          --command-hooks  Claude Code com hook de comando em vez de http
+                          --http-hooks      Claude Code com hook http no daemon em vez de comando
                           --autostart      registra a partida do daemon no logon (por padrão
                                            o token-guard não cria tarefa agendada nenhuma)
 

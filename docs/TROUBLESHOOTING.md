@@ -88,7 +88,7 @@ O hook http falha **aberto**: com o daemon fora do ar, a ferramenta passa sem gu
   desligado e o `SessionStart` avisa o motivo (`daemon-http.json` › `error`).
 - Política que restringe `allowedHttpHookUrls`: a porta pode mudar; fixe-a com
   `TOKEN_GUARD_HTTP_PORT` e inclua `http://127.0.0.1:<porta>/*` (o instalador avisa),
-  ou reinstale com `init --target claude --command-hooks`.
+  ou reinstale com `init --target claude` (o padrão é o hook de comando, sem porta).
 - Daemon que cai **no meio** da sessão não tem vigia: o hook http falha aberto até o próximo `SessionStart`
   (ou o clique no ícone da bandeja) subir o daemon de novo. Com `init --autostart`, o Linux religa por `Restart=on-failure`.
 - Para saber **por que** o daemon caiu, leia `~/.token-guard/daemon.log` (uma linha JSON por `start`/`exit`, com

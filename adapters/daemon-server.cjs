@@ -343,6 +343,7 @@ function scheduleIdleShutdown(server, lockFile, idleTimeoutMs, depsOverride) {
     process.stderr.write(`token-guard daemon ocioso por ${idleTimeoutMs}ms — encerrando.\n`);
     DL.noteExitReason(`ocioso por ${idleTimeoutMs}ms`);
     deps.unlinkFn(lockFile);
+    DH.removeEndpointIfOwned(process.pid);
     server.close(() => deps.exitFn(0));
   }, waitMs);
   return arm(idleTimeoutMs - (deps.nowFn() - server.ctx.lastActivity));

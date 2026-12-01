@@ -70,8 +70,9 @@ function cpuSeconds(pid) {
     });
     const exited = await Promise.race([new Promise((r) => d2.once('exit', () => r(true))), sleep(20000).then(() => false)]);
     let httpUp = false;
-    try { httpUp = JSON.parse(fs.readFileSync(path.join(home2, '.token-guard', 'daemon-http.json'), 'utf8')).pid === d2.pid; } catch { /* checado abaixo */ }
+    try { httpUp = fs.readFileSync(path.join(home2, '.token-guard', 'daemon.log'), 'utf8').split('\n').some((l) => l.includes('"http-on"') && l.includes(`"pid":${d2.pid}`)); } catch { /* checado abaixo */ }
     check('o daemon de teste subiu o http', httpUp);
+    check('a saída ociosa apagou o arquivo de porta que era dele', !fs.existsSync(path.join(home2, '.token-guard', 'daemon-http.json')));
     check('daemon com http e TOKEN_GUARD_DAEMON_IDLE_MS explícito sai sozinho por ociosidade', exited);
     try { d2.kill(); } catch { /* já saiu */ }
     fs.rmSync(home2, { recursive: true, force: true });

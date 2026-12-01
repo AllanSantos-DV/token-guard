@@ -47,6 +47,19 @@ function readEndpoint() {
   } catch { return null; }
 }
 
+/** Registro cru do daemon, com ou sem porta: o motivo de o HTTP não ter subido (`error`) pode ser a única coisa nele. */
+function readEndpointRecord() {
+  try { return JSON.parse(fs.readFileSync(endpointPath(), 'utf8')); } catch { return null; }
+}
+
+/** Apaga o arquivo de porta se ele ainda é deste processo: um sucessor que já o reescreveu fica com ele. */
+function removeEndpointIfOwned(pid) {
+  try {
+    const e = JSON.parse(fs.readFileSync(endpointPath(), 'utf8'));
+    if (e && e.pid === pid) fs.unlinkSync(endpointPath());
+  } catch { /* sem arquivo ou ilegível: nada a limpar */ }
+}
+
 function writeJsonAtomic(file, obj) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tg-tmp-${process.pid}`;
@@ -354,5 +367,5 @@ function probeHealth(port, token, timeoutMs = 500) {
 module.exports = {
   probeHealth, createHttpServer, httpPort, httpTokenPath, readToken, sameToken,
   fixedPort, candidatePorts, hookUrl, listenFirstFree,
-  answer, answerMcp, mcpUrl, codexConfigPath, syncCodexConfig, endpointPath, readEndpoint, writeJsonAtomic, writeJsonAtomicAsync, claudeSettingsPath, syncClaudeSettings, HEALTH,
+  answer, answerMcp, mcpUrl, codexConfigPath, syncCodexConfig, endpointPath, readEndpoint, readEndpointRecord, removeEndpointIfOwned, writeJsonAtomic, writeJsonAtomicAsync, claudeSettingsPath, syncClaudeSettings, HEALTH,
 };

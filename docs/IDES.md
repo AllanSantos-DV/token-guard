@@ -24,7 +24,7 @@ Cada linha da matriz abaixo tem um alvo (`claude`, `codex`, `cursor`, `copilot`,
 | GitHub Copilot CLI | `copilot` | Extensão in-process (SDK) | ✅ sim | todas as 4 + bigResult real |
 | GitHub Copilot App | `copilot` | Extensão in-process (SDK) | ✅ sim | todas as 4 + bigResult real |
 | Copilot CLI (repo) | `repo` | `PreToolUse` via `.github/hooks/hooks.json` | ✅ sim | todas as 4 |
-| Claude Code | `claude` | `PreToolUse` **http** servido pelo daemon (sem processo por chamada); `--command-hooks` volta ao hook de comando | ✅ sim | todas as 4 |
+| Claude Code | `claude` | `PreToolUse` de comando (daemon por IPC, local e em silêncio com o daemon fora); `--http-hooks` troca por hook http servido pelo daemon (sem processo por chamada) | ✅ sim | todas as 4 |
 | Claude Code (scout) | `claude` | `SubagentStart` de comando (matcher `^scout$`) injeta o bloco `subagente`; `~/.claude/agents/scout.agent.md` | ❌ só injeta | contrato de saída do scout |
 | Claude Code (saída) | `claude` | `PostToolUse` http · `updatedToolOutput` (v2.1.121+) | ✅ substitui | bigResult real |
 | Codex CLI | `codex` | `PreToolUse` **`mcp_tool`** → servidor MCP do token-guard (sem processo por chamada) | ✅ sim, depois de aprovado em `/hooks` | shellDump (o agente lê arquivos pelo shell) |
@@ -92,10 +92,11 @@ hook `type: "http"`: o Claude Code faz POST do mesmo JSON para o daemon em
 resposta no mesmo formato. Um hook `SessionStart` de comando — um processo por
 **sessão** — deixa o daemon de pé antes da primeira ferramenta.
 
-Limites honestos: hook http com o daemon fora do ar falha **aberto** (a ferramenta
-passa sem guard); por isso, com HTTP ligado, o daemon não se encerra por ociosidade.
+Limites honestos: hook http (`--http-hooks`) com o daemon fora do ar falha **aberto** (a ferramenta
+passa sem guard) e o Claude Code mostra o erro de conexão recusada; por isso, com HTTP ligado,
+o daemon não se encerra por ociosidade. O hook de comando, que é o padrão, não guarda porta e cala.
 Se a política da máquina restringir `allowedHttpHookUrls`, inclua a URL do
-token-guard ou instale com `--command-hooks`.
+token-guard ou instale sem `--http-hooks`.
 
 ### Codex: hook `mcp_tool`
 
