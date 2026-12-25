@@ -1,0 +1,77 @@
+'use strict';
+/**
+ * endpoint-real-protegido.test.cjs — uma cópia temporária do programa nunca abre o pipe do daemon real.
+ *
+ * Invariantes:
+ *   · código rodando de pasta temporária com o endpoint do usuário (sem SID, ou o SID estável dele) é recusado em
+ *     voz alta: o servidor sai com 2 e o hook avisa em stderr sem conectar nem subir daemon;
+ *   · com SID isolado a mesma cópia funciona;
+ *   · código fora de pasta temporária (a instalação) nunca é recusado.
+ */
+
+require('./bootstrap.cjs');
+
+const { spawn, spawnSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { userEndpointRefusal, usesUserEndpoint, defaultWindowsSid } = require('../lib/daemon-proto.cjs');
+const { connectOnce } = require('../lib/daemon-client.cjs');
+
+let pass = 0;
+let fail = 0;
+function check(label, ok, detail) {
+  if (ok) { pass += 1; console.log(`  ok    ${label}`); }
+  else { fail += 1; console.log(`  FALHA ${label}${detail ? `\n        ${detail}` : ''}`); }
+}
+
+const ROOT = path.join(__dirname, '..');
+const COPY = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-copia-'));
+for (const d of ['lib', 'adapters']) fs.cpSync(path.join(ROOT, d), path.join(COPY, d), { recursive: true });
+for (const f of ['package.json', 'config.default.json', 'contract.default.md']) {
+  try { fs.copyFileSync(path.join(ROOT, f), path.join(COPY, f)); } catch { /* opcional */ }
+}
+
+const user = process.platform === 'win32' ? defaultWindowsSid() : String(process.getuid ? process.getuid() : 0);
+const baseEnv = { ...process.env, TOKEN_GUARD_TRAY: 'off', TOKEN_GUARD_DAEMON_IDLE_MS: '4000' };
+const envWithout = () => { const e = { ...baseEnv }; delete e.TOKEN_GUARD_SID; return e; };
+
+console.log('\n  [a regra]');
+check('pasta temporária + sem SID → recusa', Boolean(userEndpointRefusal({ codeDir: COPY, sid: '' })));
+check('pasta temporária + SID estável do usuário → recusa', Boolean(userEndpointRefusal({ codeDir: COPY, sid: user, user, uid: user })));
+check('pasta temporária + SID próprio → segue', userEndpointRefusal({ codeDir: COPY, sid: 'teste-isolado', user, uid: user }) === null);
+check('fora de pasta temporária → nunca recusa, mesmo no endpoint do usuário', userEndpointRefusal({ codeDir: ROOT, tmpDir: path.join(os.tmpdir(), 'outra'), sid: '' }) === null);
+check('o SID do usuário é reconhecido como o do usuário', usesUserEndpoint({ sid: user, user, uid: user }) && !usesUserEndpoint({ sid: 'x', user, uid: user }));
+
+console.log('\n  [servidor da cópia]');
+const server = spawnSync(process.execPath, [path.join(COPY, 'adapters', 'daemon-server.cjs')], { env: envWithout(), encoding: 'utf8', timeout: 20000, windowsHide: true });
+check('sem SID: sai com 2', server.status === 2, `status ${server.status} ${server.stderr}`);
+check('sem SID: diz por quê e como corrigir', /recusado/.test(server.stderr || '') && /TOKEN_GUARD_SID/.test(server.stderr || ''), server.stderr);
+
+const sameUser = spawnSync(process.execPath, [path.join(COPY, 'adapters', 'daemon-server.cjs')], { env: { ...envWithout(), TOKEN_GUARD_SID: user }, encoding: 'utf8', timeout: 20000, windowsHide: true });
+check('com o SID estável do usuário: também sai com 2', sameUser.status === 2, `status ${sameUser.status} ${sameUser.stderr}`);
+
+console.log('\n  [hook da cópia]');
+const payload = { hook_event_name: 'PostToolUse', session_id: 's', cwd: COPY, tool_name: 'Bash', tool_input: { command: 'echo' }, tool_response: { stdout: 'x' } };
+const hook = spawnSync(process.execPath, [path.join(COPY, 'adapters', 'post-hook.cjs'), '--hook-origin=token-guard'], { input: JSON.stringify(payload), env: envWithout(), encoding: 'utf8', timeout: 20000, windowsHide: true });
+check('sem SID: o hook libera (fail-open) e avisa em voz alta', hook.status === 0 && /recusado/.test(hook.stderr || ''), `status ${hook.status} ${hook.stderr}`);
+
+async function main() {
+  console.log('\n  [cópia com SID isolado]');
+  const sid = `copia-${process.pid}`;
+  const iso = spawn(process.execPath, [path.join(COPY, 'adapters', 'daemon-server.cjs')], { env: { ...baseEnv, TOKEN_GUARD_SID: sid }, stdio: 'ignore', windowsHide: true });
+  const endpoint = process.platform === 'win32' ? `\\\\.\\pipe\\token-guard-${sid}` : path.join(process.env.XDG_RUNTIME_DIR || '/tmp', `token-guard-${sid}.sock`);
+  let up = false;
+  for (let i = 0; i < 100 && !up; i++) {
+    up = (await connectOnce('hello', {}, { endpoint, timeoutMs: 300 })).ok;
+    if (!up) await new Promise((r) => setTimeout(r, 100));
+  }
+  check('com SID isolado o daemon da cópia sobe e responde', up);
+  try { iso.kill(); } catch { /* já saiu */ }
+
+  try { fs.rmSync(COPY, { recursive: true, force: true }); } catch { /* resto de tmp */ }
+  console.log(`\n  endpoint-real-protegido: ${pass} passaram · ${fail} falharam`);
+  process.exit(fail ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

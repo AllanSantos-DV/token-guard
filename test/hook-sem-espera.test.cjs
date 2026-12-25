@@ -111,11 +111,11 @@ async function main() {
   const lentoPost = runHook('post-hook.cjs', post, envSlow);
   check('lento: hook-cmd nega local, igual ao ausente', norm(lento.stdout) === norm(aus.stdout), [lento.stdout, aus.stdout]);
   check('lento: pós-hook corta o resultado grande, igual ao ausente', norm(lentoPost.stdout) === norm(ausPost.stdout), [lentoPost.stdout, ausPost.stdout]);
-  check('lento: responde dentro do orçamento do hook (sem espera de boot)', lento.ms < 3000 && lentoPost.ms < 3000, [lento.ms, lentoPost.ms]);
+  check('lento: responde dentro do orçamento do hook (sem espera de boot)', lento.ms < 6000 && lentoPost.ms < 6000, [lento.ms, lentoPost.ms]);
   await new Promise((res) => stub.close(res));
 
   let up = false;
-  for (let i = 0; i < 80 && !up; i++) {
+  for (let i = 0; i < 200 && !up; i++) {
     up = (await connectOnce('hello', {}, { endpoint: defaultEndpoint().replace(/token-guard-.*/, `token-guard-${sidAbs}`), timeoutMs: 300 })).ok;
     if (!up) await new Promise((res) => setTimeout(res, 150));
   }

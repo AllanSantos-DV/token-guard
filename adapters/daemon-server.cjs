@@ -751,7 +751,14 @@ function start(endpointOverride) {
   return server;
 }
 
-if (require.main === module) start(process.argv[2] || undefined);
+if (require.main === module) {
+  const refusal = process.argv[2] ? null : require('../lib/daemon-proto.cjs').userEndpointRefusal();
+  if (refusal) {
+    process.stderr.write(`${refusal}\n`);
+    process.exit(2);
+  }
+  start(process.argv[2] || undefined);
+}
 
 module.exports = {
   createServer, dispatch, dispatchContract, dispatchPostprocess, handleMessage, start,
