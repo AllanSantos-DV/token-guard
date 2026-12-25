@@ -38,7 +38,7 @@ async function main() {
   const root = P.cwd(payload);
 
   const target = P.harnessOf(payload);
-  const viaDaemon = await tryDaemon('check', { root, payload, target });
+  const viaDaemon = await tryDaemon('check', { root, payload, target }, { bootInBackground: true });
   // Com o daemon, ele já registrou o evento; sem ele, registra aqui (a tela enxerga os dois caminhos).
   // sent: o pedido saiu e só a resposta se perdeu, então o daemon pode já ter gravado: não duplica.
   const verdict = viaDaemon.ok ? viaDaemon.result.verdict : decide(payload, { target });

@@ -96,7 +96,7 @@ console.log('\n  [repo] idempotência e reparo');
     .filter((f) => !fs.existsSync(path.join(guardDir, f)));
   check('cópia do repo traz os scripts que o cli.cjs roteia', missing.length === 0, missing.join(', '));
   const selftest = spawnSync(process.execPath, [path.join(guardDir, 'cli.cjs'), 'test'],
-    { encoding: 'utf8', timeout: 120000, windowsHide: true });
+    { encoding: 'utf8', timeout: 300000, windowsHide: true });
   check('`cli.cjs test` roda na cópia instalada (fixtures e bootstrap copiados)', selftest.status === 0,
     (selftest.stderr || selftest.stdout || '').slice(-400));
 

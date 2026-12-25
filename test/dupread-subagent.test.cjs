@@ -44,6 +44,9 @@ const isStub = (o) => Boolean(o && /\[dupRead\]/.test(`${o.additionalContext || 
 
 console.log('\n  [dupRead · janela do subagente]');
 
+// Sessão real: o SessionStart sobe o daemon antes da 1ª ferramenta; sem isso a memória de releitura se divide entre o daemon e o caminho local.
+spawnSync(process.execPath, [path.join(__dirname, '..', 'adapters', 'session-start.cjs')], { input: JSON.stringify({ source: 'startup', session_id: 'warm', cwd: TMP }), encoding: 'utf8', timeout: 30000 });
+
 const S = `sess-${process.pid}`;
 check('agente principal: 1ª leitura passa', !isStub(read(S)));
 check('agente principal: releitura idêntica vira stub (a economia segue)', isStub(read(S)));

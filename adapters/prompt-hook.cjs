@@ -54,7 +54,7 @@ async function main() {
   // Estado da sessão (injected) fica sempre local — o daemon nunca persiste.
   const state = CT.readState(root, sessionId);
 
-  const viaDaemon = await tryDaemon('contract', { root, sessionId });
+  const viaDaemon = await tryDaemon('contract', { root, sessionId }, { bootInBackground: true });
   const decision = viaDaemon.ok
     ? { triggers: viaDaemon.result.triggers, text: viaDaemon.result.text }
     : decideLocal(root, sessionId, state);

@@ -24,11 +24,7 @@ const UI = require('./daemon-ui.cjs');
 const DL = require('../lib/daemon-lifecycle.cjs');
 const DH = require('./daemon-http.cjs');
 const SA = require('../lib/sessions-alive.cjs');
-
-const PROTOCOL_VERSION = 1;
-const PACKAGE_VERSION = (() => {
-  try { return require('../package.json').version; } catch { return '0.0.0'; }
-})();
+const { PROTOCOL_VERSION, PACKAGE_VERSION, defaultWindowsSid, defaultEndpoint } = require('../lib/daemon-proto.cjs');
 
 /** Daemon sem requisição por este tempo se autoencerra (0 desativa; ausente ou inválido = 10 min). */
 function idleTimeoutFromEnv(raw) {
@@ -44,33 +40,6 @@ const IDLE_TIMEOUT_MS = idleTimeoutFromEnv(process.env.TOKEN_GUARD_DAEMON_IDLE_M
 function idleTimeoutFor(raw, http) {
   const explicit = raw != null && String(raw).trim() !== '' && Number.isFinite(Number(raw));
   return http && !explicit ? 0 : idleTimeoutFromEnv(raw);
-}
-
-/**
- * Fallback do SID no Windows: estável por usuário, equivalente ao
- * `process.uid` do ramo POSIX abaixo.
- * INVARIANTE: precisa render o MESMO valor que `stableWindowsSid()` de
- * install.cjs (que grava `TOKEN_GUARD_SID` via setx) — sanitização e teto de
- * 64 caracteres inclusive. Se as duas divergirem, o hook e o daemon do logon
- * calculam pipes diferentes e o daemon nunca fica quente. install.cjs é
- * deliberadamente zero-require do projeto, por isso a regra é duplicada.
- */
-function defaultWindowsSid() {
-  try {
-    const username = os.userInfo().username;
-    if (username) return username.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 64);
-  } catch { /* ambiente sem userInfo (raro) */ }
-  return 'default';
-}
-
-function defaultEndpoint() {
-  if (process.platform === 'win32') {
-    const sid = process.env.TOKEN_GUARD_SID || defaultWindowsSid();
-    return `\\\\.\\pipe\\token-guard-${sid}`;
-  }
-  const dir = process.env.XDG_RUNTIME_DIR || '/tmp';
-  const sid = process.env.TOKEN_GUARD_SID || process.uid;
-  return path.join(dir, `token-guard-${sid}.sock`);
 }
 
 /**

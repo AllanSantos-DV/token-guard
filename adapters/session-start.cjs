@@ -28,7 +28,7 @@ const AU = require('../lib/auto-update.cjs');
 const DR = require('../lib/dupread.cjs');
 const CT = require('../lib/contract.cjs');
 const H = require('../lib/claude-hooks.cjs');
-const { PROTOCOL_VERSION, PACKAGE_VERSION } = require('./daemon-server.cjs');
+const { PROTOCOL_VERSION, PACKAGE_VERSION } = require('../lib/daemon-proto.cjs');
 const DH = require('./daemon-http.cjs');
 
 const ATTEMPTS = 6;
@@ -138,6 +138,39 @@ function launchAutoUpdate() {
   } catch { /* o próximo início de sessão tenta de novo */ }
 }
 
+/** Fatia do prazo do hook (15 s) que o início da sessão gasta esperando o daemon, contada desde a partida do processo. */
+const DAEMON_BUDGET_MS = 8000;
+const LATE = Symbol('daemon-atrasado');
+
+/**
+ * Mensagem ao usuário sobre o daemon (falha ou religação), ou null. A espera é limitada pelo orçamento: o daemon
+ * que ainda sobe não tira o guard da sessão (o hook de comando decide local), só atrasa o aviso.
+ * @returns {Promise<string|null>}
+ */
+async function daemonStartMessage() {
+  const budget = Math.max(1000, DAEMON_BUDGET_MS - process.uptime() * 1000);
+  const run = (async () => {
+    const wasDown = await daemonWasDown();
+    const problem = await ensureDaemon();
+    if (problem) {
+      const httpMode = registeredPorts(DH.claudeSettingsPath()).ports.length > 0;
+      return httpMode
+        ? `token-guard: ${problem} — os hooks http vão falhar aberto (ferramentas sem guard) até o daemon subir.`
+        : `token-guard: ${problem} — o hook de comando segue decidindo sem o daemon; o guard continua valendo.`;
+    }
+    if (!wasDown) return null;
+    const port = await revivedHttp();
+    return port ? `token-guard: o daemon estava fora do ar e foi religado (porta ${port}); o guard voltou a valer.` : null;
+  })();
+  let timer;
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(LATE), budget); });
+  const outcome = await Promise.race([run, late]);
+  clearTimeout(timer);
+  return outcome === LATE
+    ? 'token-guard: o daemon ainda estava subindo no fim do prazo do hook; o guard de comando já vale e o daemon termina de subir sozinho.'
+    : outcome;
+}
+
 async function main() {
   process.stdout.on('error', () => {});
   let payload = null;
@@ -149,27 +182,22 @@ async function main() {
   const prompt = payload && ['compact', 'clear'].includes(payload.source) ? H.promptArgs(payload) : null;
   if (prompt) CT.resetInjected(prompt.root, prompt.sessionId, payload.source);
 
-  const messages = [];
-  const wasDown = await daemonWasDown();
-  const problem = await ensureDaemon();
-  if (problem) {
-    const httpMode = registeredPorts(DH.claudeSettingsPath()).ports.length > 0;
-    messages.push(httpMode
-      ? `token-guard: ${problem} — os hooks http vão falhar aberto (ferramentas sem guard) até o daemon subir.`
-      : `token-guard: ${problem} — o hook de comando segue decidindo sem o daemon; o guard continua valendo.`);
-  } else if (wasDown) {
-    const port = await revivedHttp();
-    if (port) messages.push(`token-guard: o daemon estava fora do ar e foi religado (porta ${port}); o guard voltou a valer.`);
-  }
+  // O que não depende do daemon sai primeiro: sob CPU cheia a espera dele pode consumir o prazo do hook.
   const codex = codexNotice(installedCodex());
-  if (codex) messages.push(codex);
   const report = AU.takeReport();
-  if (report) messages.push(report);
   const notice = AU.availableNotice(PACKAGE_VERSION);
-  if (notice) messages.push(notice);
   launchAutoUpdate();
 
-  if (messages.length) process.stdout.write(JSON.stringify({ systemMessage: messages.join('\n') }));
+  const messages = [];
+  const daemonMessage = await daemonStartMessage();
+  if (daemonMessage) messages.push(daemonMessage);
+  if (codex) messages.push(codex);
+  if (report) messages.push(report);
+  if (notice) messages.push(notice);
+
+  const out = messages.length ? JSON.stringify({ systemMessage: messages.join('\n') }) : '';
+  // A espera abandonada do daemon deixa timers vivos: sai assim que a saída foi entregue.
+  process.stdout.write(out, () => process.exit(0));
 }
 
 if (require.main === module) main().catch(() => { /* nunca bloqueia o início da sessão */ });

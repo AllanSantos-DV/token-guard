@@ -29,7 +29,7 @@ async function main() {
   const { name, input: inp, result, root, sessionId: sid, agentId } = H.postArgs(payload);
   const win = H.windowKey(sid, agentId);
 
-  const viaDaemon = await tryDaemon('postprocess', { name, input: inp, result, root, sessionId: sid, agentId }, { atMostOnce: true });
+  const viaDaemon = await tryDaemon('postprocess', { name, input: inp, result, root, sessionId: sid, agentId }, { atMostOnce: true, bootInBackground: true });
   // sent: o daemon pode ter registrado a leitura e só a resposta ter se perdido. Refazer aqui contaria
   // duas vezes (evidência, dupRead, rajada do scout); o corte do resultado grande é idempotente e segue local.
   const lost = !!viaDaemon.sent;
