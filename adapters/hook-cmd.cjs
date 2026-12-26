@@ -47,4 +47,4 @@ async function main() {
   if (out) process.stdout.write(JSON.stringify(out));
 }
 
-main().catch(() => { /* falha do guard nunca bloqueia o agente */ });
+main().catch(() => { /* falha do guard nunca bloqueia o agente */ }).then(P.finish);

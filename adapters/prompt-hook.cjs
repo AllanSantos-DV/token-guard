@@ -70,7 +70,7 @@ async function main() {
 }
 
 if (require.main === module) {
-  main().catch(() => { /* fail-open, sempre */ });
+  main().catch(() => { /* fail-open, sempre */ }).then(require('../lib/payload.cjs').finish);
 }
 
 module.exports = {};

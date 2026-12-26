@@ -61,5 +61,5 @@ async function main() {
   if (trimmed) process.stdout.write(JSON.stringify(H.postEnvelope(trimmed)));
 }
 
-if (require.main === module) main().catch(() => {});
+if (require.main === module) main().catch(() => {}).then(P.finish);
 module.exports = {};

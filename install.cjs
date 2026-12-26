@@ -175,6 +175,24 @@ function readJson(file) {
   }
 }
 
+/**
+ * Renomeia com nova tentativa: no Windows um leitor concorrente (sessão aberta lendo o settings.json) faz o
+ * rename falhar com EPERM/EBUSY por instantes.
+ * @param {string} from
+ * @param {string} to
+ */
+function renameRetrying(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try { fs.renameSync(from, to); return; } catch (err) {
+      if (attempt >= 20 || !err || (err.code !== 'EPERM' && err.code !== 'EBUSY' && err.code !== 'EACCES')) {
+        try { fs.rmSync(from, { force: true }); } catch { /* resto */ }
+        throw err;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
+
 function writeJson(file, obj, base, label) {
   ensureDir(path.dirname(file));
   const existed = fs.existsSync(file);
@@ -183,7 +201,7 @@ function writeJson(file, obj, base, label) {
     // o settings.json/hooks.json do usuário. temp + rename é indivisível.
     const tmp = file + '.tg-tmp-' + process.pid;
     fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', 'utf8');
-    fs.renameSync(tmp, file);
+    renameRetrying(tmp, file);
   }
   log(existed ? 'merge' : 'create', label || rel(base, file));
 }

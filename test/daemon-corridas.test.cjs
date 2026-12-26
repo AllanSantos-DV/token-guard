@@ -8,7 +8,8 @@
  *   · a troca do daemon no início da sessão só começa se cabe no prazo do hook;
  *   · a recusa de cópia temporária não pega TEMP na raiz do disco nem na home;
  *   · o SID é comparado sem diferenciar caixa no Windows;
- *   · `sent` só vale depois que o socket aceitou o pedido.
+ *   · `sent` só vale depois que o socket aceitou o pedido;
+ *   · o hook sai assim que entrega a saída, mesmo com um pedido pendente que prenderia o processo.
  */
 
 require('./bootstrap.cjs');
@@ -20,6 +21,7 @@ const path = require('path');
 const { createClient, claimSpawn, connectOnce } = require('../lib/daemon-client.cjs');
 const { userEndpointRefusal, usesUserEndpoint } = require('../lib/daemon-proto.cjs');
 const { runSwap } = require('../adapters/session-start.cjs');
+const { spawnSync } = require('child_process');
 
 let pass = 0;
 let fail = 0;
@@ -86,6 +88,12 @@ async function main() {
   check('sem daemon: sent não é marcado', refused.ok === false && !refused.sent && refused.down === true, JSON.stringify(refused));
   open.forEach((c) => c.destroy());
   await new Promise((r) => silent.close(r));
+
+  const stuck = `const P = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'payload.cjs'))});
+    setInterval(() => {}, 60000); process.stdout.write('saida'); P.finish();`;
+  const t0 = Date.now();
+  const r = spawnSync(process.execPath, ['-e', stuck], { encoding: 'utf8', windowsHide: true, timeout: 20000 });
+  check('hook com handle pendente sai logo após a saída, com a saída entregue', r.status === 0 && r.stdout === 'saida' && Date.now() - t0 < 10000, JSON.stringify({ s: r.status, o: r.stdout, ms: Date.now() - t0 }));
 
   console.log(`\n  daemon-corridas: ${pass} passaram · ${fail} falharam`);
   process.exit(fail ? 1 : 0);
