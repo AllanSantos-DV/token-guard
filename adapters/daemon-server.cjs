@@ -729,7 +729,8 @@ function start(endpointOverride) {
         // lado, desiste; recusado/sem ninguém = órfão, remove e tenta de novo.
         const probe = net.connect(endpoint);
         probe.once('connect', () => { probe.destroy(); giveUp(); });
-        probe.once('error', () => {
+        probe.once('error', (probeErr) => {
+          if (!probeErr || (probeErr.code !== 'ECONNREFUSED' && probeErr.code !== 'ENOENT')) { giveUp(); return; }
           try {
             fs.unlinkSync(endpoint);
             server.listen(endpoint);

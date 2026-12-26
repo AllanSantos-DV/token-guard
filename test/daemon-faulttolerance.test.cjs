@@ -54,7 +54,7 @@ async function testStartOnDemand() {
       connectCalls.push(method);
       if (method === 'hello') return { ok: true, result: {} };
       if (connectCalls.filter((m) => m === 'check').length === 1) {
-        return { ok: false }; // primeira tentativa: daemon ainda não está de pé
+        return { ok: false, down: true }; // primeira tentativa: daemon ainda não está de pé
       }
       return { ok: true, result: { verdict: 'ok' } }; // reenvio após bring-up
     },
@@ -90,7 +90,7 @@ async function testSelfHeal() {
       if (method === 'hello') return { ok: true, result: {} };
       // segunda chamada: primeiro 'check' falha (socket morto), reenvio depois do bring-up sucede
       const checksSoFar = connectCalls.filter((m) => m === 'check').length;
-      if (checksSoFar === 2) return { ok: false };
+      if (checksSoFar === 2) return { ok: false, down: true };
       return { ok: true, result: { verdict: 'second' } };
     },
     bootTimeoutMs: 1000,
@@ -126,7 +126,7 @@ async function testCustomEndpointPropagatesToSpawn() {
       connectEndpoints.push(opts && opts.endpoint);
       if (method === 'hello') return { ok: true, result: {} };
       if (connectCalls.filter((m) => m === 'check').length === 1) {
-        return { ok: false }; // primeira tentativa: daemon ainda não está de pé no endpoint custom
+        return { ok: false, down: true }; // primeira tentativa: daemon ainda não está de pé no endpoint custom
       }
       return { ok: true, result: { verdict: 'ok' } }; // reenvio após bring-up
     },
@@ -225,7 +225,7 @@ async function testDisarm() {
     spawnFn: (daemonServerPath) => { spawnCalls.push(daemonServerPath); },
     nowFn: expiringNowFn(),
     sleepFn: () => Promise.resolve(),
-    connectFn: async () => ({ ok: false }), // hello e check inicial sempre falham
+    connectFn: async () => ({ ok: false, down: true }), // hello e check inicial sempre falham
     bootTimeoutMs: 10,
     pollIntervalMs: 5,
     maxSpawnAttempts: 3,
@@ -254,7 +254,7 @@ async function testOversizeSkipsDaemon() {
     spawnFn: (p) => { spawnCalls.push(p); },
     nowFn: Date.now,
     sleepFn: () => Promise.resolve(),
-    connectFn: async (method) => { connectCalls.push(method); return { ok: false }; },
+    connectFn: async (method) => { connectCalls.push(method); return { ok: false, down: true }; },
     bootTimeoutMs: 10,
     pollIntervalMs: 5,
     maxSpawnAttempts: 3,

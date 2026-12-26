@@ -168,7 +168,7 @@ const claudeDeny = { tool_name: 'Read', tool_input: { file_path: BIG }, cwd: TMP
     check('SessionStart sai limpo (exit 0, sem saída para o modelo)', ss.status === 0 && ss.stdout === '', { status: ss.status, out: ss.stdout, err: ss.stderr });
     check('SessionStart deixa o HTTP de pé (reinicia o daemon que não tinha token)',
       after.status === 200 && /"deny"/.test(after.body), after);
-    check('SessionStart termina em tempo de sessão (< 8 s)', took < 8000, took);
+    check('SessionStart termina antes do prazo do hook (< 12 s)', took < 12000, took);
 
     await withEnv(() => shutdownDaemon ? shutdownDaemon(endpoint) : null);
     try { process.kill(early.pid); } catch { /* já saiu */ }

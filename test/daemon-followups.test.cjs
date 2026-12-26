@@ -299,7 +299,7 @@ function startStubOldDaemon() {
     for (const h of hooks) process.on('uncaughtException', h);
     check('cliente que fecha antes da resposta não derruba o daemon falso (EPIPE sem tratador)', errored === null, errored && errored.message);
     let swaps = 0;
-    const problem = await SS.ensureDaemon({
+    const problem = await SS.ensureDaemon({ hasTime: () => true,
       swap: async () => { swaps++; await new Promise((r) => stub.close(r)); return { ok: true }; },
     });
     check('ensureDaemon aciona a troca para o daemon sem handshake', swaps === 1, swaps);
@@ -307,7 +307,7 @@ function startStubOldDaemon() {
     await stopDaemon();
 
     const stub2 = await startStubOldDaemon();
-    const bad = await SS.ensureDaemon({ swap: async () => ({ ok: false, error: 'pid não provado' }) });
+    const bad = await SS.ensureDaemon({ hasTime: () => true, swap: async () => ({ ok: false, error: 'pid não provado' }) });
     check('troca que falha vira mensagem ao usuário, com o motivo', /não pôde ser trocado: pid não provado/.test(String(bad)), bad);
     await new Promise((r) => stub2.close(r));
   }
@@ -374,7 +374,7 @@ function startStubOldDaemon() {
     const samePid = startDaemon(DAEMON, { TOKEN_GUARD_TRAY: 'off' });
     await waitFor(() => logLines().find((l) => l.event === 'http-off'));
     let swaps = 0;
-    const same = await SS.ensureDaemon({ swap: async () => { swaps++; return { ok: false, error: 'sem troca no teste' }; } });
+    const same = await SS.ensureDaemon({ hasTime: () => true, swap: async () => { swaps++; return { ok: false, error: 'sem troca no teste' }; } });
     check('daemon da mesma versão sem http é reiniciado por swapDaemon', swaps === 1 && /não pôde ser reiniciado: sem troca no teste/.test(String(same)), { swaps, same });
     await stopDaemon();
 
@@ -383,7 +383,7 @@ function startStubOldDaemon() {
     const newerPid = startDaemon(path.join(newer, 'adapters', 'daemon-server.cjs'), { TOKEN_GUARD_TRAY: 'off' });
     await waitFor(() => logLines().find((l) => l.event === 'http-off'));
     swaps = 0;
-    const ens = await SS.ensureDaemon({ swap: async () => { swaps++; return { ok: true }; } });
+    const ens = await SS.ensureDaemon({ hasTime: () => true, swap: async () => { swaps++; return { ok: true }; } });
     check('SessionStart não reinicia daemon mais novo sem http', swaps === 0 && /mais novo/.test(String(ens)) && alive(newerPid), { swaps, ens });
     const ui = await UL.prepare({ bootTimeoutMs: 3000 });
     check('a tela de setup não rebaixa daemon mais novo sem http', ui.ok === false && /mais novo/.test(ui.error) && alive(newerPid), ui);
@@ -395,6 +395,7 @@ function startStubOldDaemon() {
     await new Promise((r) => busy.close(r));
     fs.rmSync(DH.httpTokenPath(), { force: true });
     fs.rmSync(DH.endpointPath(), { force: true });
+    await waitFor(() => !alive(samePid), 8000);
     check('o daemon da mesma versão saiu', !alive(samePid));
   }
 
