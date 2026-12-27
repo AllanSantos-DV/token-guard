@@ -7,6 +7,8 @@
 
 ## Aberto
 
+Limite conhecido da 2.20.3, **Decidido (Jarvis, 27/12):** com a CPU saturada a ponto de o próprio `node` não partir dentro do prazo do host, um hook de comando ainda pode ser cortado. O caso depende do desenho dos hooks, retido em 25/12, e não é defeito desta versão. Medição: [hooks sob carga](research/hooks-sob-carga-antes-e-depois-2026-12-27.md).
+
 Fechado na 2.20.3: a bandeja sem `conhost.exe`/`powershell.exe` falhava em silêncio (`test/tray.test.cjs`) e a marca de subida do daemon ficava solta no `%TEMP%` (`test/daemon-corridas.test.cjs`).
 
 Fechado na 2.20.3: B12, o ícone da bandeja sumia depois da troca do daemon (desde a 2.19.5). O ícone passou a viver solto do daemon e é substituído pelo do código novo; o estado "daemon fora" passa a existir de fato. Prova: `test/tray-vida.test.cjs` (3 passavam e 5 falhavam antes; 8/0 depois). Na instalação real, após a troca do daemon há um único ícone, conferido em captura.

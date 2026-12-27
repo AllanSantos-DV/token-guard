@@ -31,6 +31,9 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - `token-guard status` marca a cópia instalada que ficou em versão anterior.
 - `token-audit --max-tokens N` (ou `--max-tokens=N`) sai 1 quando o repositório, sem build e dependências, passa do limite, para gate de CI.
 
+### Limite conhecido
+- Com a CPU saturada a ponto de o próprio `node` não partir dentro do prazo do hook, o Claude Code ainda pode cortar um hook de comando, e aquela chamada segue sem o guard. Resolver esse caso depende do desenho dos hooks, ainda em definição; não é defeito desta versão.
+
 ### Testes
 - Nova suíte `hook-sem-espera` e `bench/hook-load.cjs` (latência dos cinco hooks em repouso, com 8 sessões e com todos os núcleos ocupados, num HOME isolado).
 - O selftest da cópia instalada ganhou teto de 300 s: em máquina carregada ele passa de 90 s.
