@@ -95,7 +95,8 @@ async function main() {
   const norm = (s) => s.replace(/[A-Za-z]:[\\/][^"\s]*/g, '<p>').replace(/\d{6,}/g, '<n>');
 
   const sidAbs = `tg-ausente-${process.pid}`;
-  const envAbs = sidEnv(sidAbs);
+  // A ociosidade precisa sobreviver aos hooks que rodam antes de o teste procurar o daemon.
+  const envAbs = { ...sidEnv(sidAbs), TOKEN_GUARD_DAEMON_IDLE_MS: '120000' };
   const aus = runHook('hook-cmd.cjs', denyPre, envAbs);
   const ausPost = runHook('post-hook.cjs', post, envAbs);
   check('ausente: hook-cmd nega local', /"permissionDecision":"deny"/.test(aus.stdout), aus.stdout);
