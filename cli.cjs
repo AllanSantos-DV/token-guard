@@ -119,7 +119,7 @@ const REPEATED_BLOCKS = 3;
  * Lista do que entra, porque o PowerShell também fecha a string com aspas tipográficas.
  */
 const SHELL_LITERAL = /^[\p{L}\p{M}\p{N} _.\-/\\:()[\]{}+,=@#&'~]+$/u;
-/** Barra invertida dobrada ou no fim: entre aspas o bash a consome. */
+/** Entre aspas, o bash reduz a barra invertida dobrada a uma, e a do fim deixa a aspa aberta. */
 const BASH_REWRITES = /\\(\\|$)/;
 
 /**

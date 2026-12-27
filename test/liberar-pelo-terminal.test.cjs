@@ -132,6 +132,8 @@ console.log('\n  [sugestão no status]');
   const quiet = run(newHome(undefined, events.slice(3, 5)), 'status');
   check('sem arquivo repetido o status não ganha linha nova', !/liberar\?/.test(quiet.stdout), quiet.stdout);
   fs.rmSync(repo, { recursive: true, force: true });
+  // Fora do Windows este caminho é um irmão do repositório, não um filho.
+  fs.rmSync(path.dirname(doubledSlash), { recursive: true, force: true });
 }
 
 console.log(`\n  liberar-pelo-terminal: ${pass} passaram · ${fail} falharam`);
