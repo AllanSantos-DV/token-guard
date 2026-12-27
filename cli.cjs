@@ -119,6 +119,8 @@ const REPEATED_BLOCKS = 3;
  * Lista do que entra, porque o PowerShell também fecha a string com aspas tipográficas.
  */
 const SHELL_LITERAL = /^[\p{L}\p{M}\p{N} _.\-/\\:()[\]{}+,=@#&'~]+$/u;
+/** Barra invertida dobrada ou no fim: entre aspas o bash a consome. */
+const BASH_REWRITES = /\\(\\|$)/;
 
 /**
  * Arquivos barrados repetidas vezes na leitura e ainda fora da allowlist. Só vira sugestão o detalhe que ainda é um
@@ -131,8 +133,8 @@ function allowSuggestions(s, allowlist) {
   const seen = new Map();
   for (const e of s.recent || []) {
     if (e.kind !== 'deny' || !ALLOWABLE_RULES.includes(e.rule) || !isRead(e.tool)) continue;
-    // Sem a marca não se sabe se o registro alterou o caminho; `\\` vira `\` ao colar no bash.
-    if (e.altered !== false || !SHELL_LITERAL.test(e.detail) || e.detail.includes('\\\\') || isAllowlisted(e.detail, allowlist)) continue;
+    // Sem a marca não se sabe se o registro alterou o caminho.
+    if (e.altered !== false || !SHELL_LITERAL.test(e.detail) || BASH_REWRITES.test(e.detail) || isAllowlisted(e.detail, allowlist)) continue;
     if (!fs.existsSync(path.resolve(e.root || '', e.detail))) continue;
     const hit = seen.get(e.detail) || { path: e.detail, rule: e.rule, count: 0 };
     hit.count += 1;

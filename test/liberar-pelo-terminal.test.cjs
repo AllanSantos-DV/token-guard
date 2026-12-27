@@ -114,9 +114,17 @@ console.log('\n  [sugestão no status]');
     collapsed.status === 0 && /blindRead/.test(collapsed.stdout) && !/token-guard allow /.test(collapsed.stdout), collapsed.stdout + collapsed.stderr);
   const doubledSlash = `${repo}${String.fromCharCode(92, 92)}dados/grande.json`;
   const unmarked = [1, 2, 3].map(() => ({ ...deny('blindRead', 'Read', big), altered: undefined }));
+  const trailingSlash = `${big}${String.fromCharCode(92)}`;
+  // Fora do Windows a barra invertida faz parte do nome: sem o arquivo, a checagem de existência esconderia o caso.
+  for (const file of [doubledSlash, trailingSlash]) {
+    if (fs.existsSync(file)) continue;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'x');
+  }
   for (const [label, list] of [
     ['barra invertida dobrada, que o bash reduz a uma', [1, 2, 3].map(() => deny('blindRead', 'Read', doubledSlash))],
     ['evento sem a marca, que pode ter o caminho alterado', unmarked],
+    ['barra invertida no fim, que no bash deixa a aspa aberta', [1, 2, 3].map(() => deny('blindRead', 'Read', trailingSlash))],
   ]) {
     const r = run(newHome(undefined, list), 'status');
     check(`${label}: não vira comando`, r.status === 0 && /blindRead/.test(r.stdout) && !/token-guard allow /.test(r.stdout), r.stdout + r.stderr);

@@ -74,6 +74,13 @@ Sobre `bd73d15..963e8ec`:
 
 Esses dois últimos foram validados por teste vermelho e verde, sem nova rodada de revisor.
 
+Sobre `963e8ec..3606623`:
+
+| Achado | Destino |
+|---|---|
+| caminho terminado em `\` deixava a aspa aberta ao colar no bash | corrigido: não é sugerido |
+| teste da barra dobrada só provava algo no Windows | corrigido: o teste cria o arquivo quando o nome é distinto |
+
 ## Lente irmã
 
 Três candidatos, todos aditivos e construídos: receita de CI para `--max-tokens`, `rule` e `allow` no terminal e a
