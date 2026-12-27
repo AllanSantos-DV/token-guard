@@ -61,6 +61,8 @@ for (const target of ['codex', 'cursor']) {
   }
 }
 
+// Sem a config em vigor no log, um arquivo de fora do teste que libere tudo não deixa rastro.
+if (fail) console.error('  config em vigor:', CFG.load(TMP, 'codex')._source, CFG.configFilesInEffect(TMP));
 console.log('\n  [claude e sem alvo: idêntico, libera]');
 for (const opts of [{ target: 'claude' }, {}, undefined, { target: 'copilot' }, { target: 'mcp' }]) {
   const tag = opts && opts.target ? opts.target : 'sem alvo';

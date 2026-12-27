@@ -251,8 +251,8 @@ finally {
   $timer.Stop()
   $icon.Visible = $false
   $icon.Dispose()
-  try { $mutex.ReleaseMutex() } catch { }
 }
+# O mutex não é solto aqui: a morte do processo o entrega, e -Quit só confirma com o processo fora.
 # A thread do fluxo está presa numa leitura de rede bloqueante: Stop() esperaria o daemon fechar o
 # fluxo. Sair do processo direto encerra a thread junto.
 [Environment]::Exit(0)

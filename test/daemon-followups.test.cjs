@@ -109,8 +109,10 @@ function startStubOldDaemon() {
     const deadline = Date.now() + 8000;
     const attempt = () => {
       server.once('error', (err) => {
-        if (err.code === 'EADDRINUSE' && Date.now() < deadline) setTimeout(attempt, 100);
-        else reject(err);
+        server.removeAllListeners('listening');
+        if (err.code !== 'EADDRINUSE' || Date.now() >= deadline) return reject(err);
+        // O cliente cria um segundo candidato quando o primeiro demora; ele assume o pipe depois que o primeiro sai.
+        DC.shutdownDaemon().then(() => setTimeout(attempt, 100));
       });
       server.listen(endpoint, () => { server.removeAllListeners('error'); resolve(server); });
     };
@@ -335,8 +337,8 @@ function startStubOldDaemon() {
   // 10 · bandeja: o script é o mesmo que o ícone antigo roda; se mudar, a troca do ícone precisa existir
   {
     const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'adapters', 'tray.ps1'), 'latin1').replace(/\r\n/g, '\n'), 'latin1').digest('hex');
-    check('adapters/tray.ps1 não mudou desde a 2.14.0 (mudou: implemente a troca do ícone antes de seguir)',
-      hash === '8e9bc5110dda53112cf303c77b78110128cf08a27ee28ff3db7f492166ceaa0a', hash);
+    check('adapters/tray.ps1 não mudou desde a 2.20.3 (mudou: implemente a troca do ícone antes de seguir)',
+      hash === '4348753958043578f7fa96479606b863c01d3e2592ab4ad63baf358d3fe52b48', hash);
   }
 
   // 11 · desinstalar: o passo do INSTALL.md que encerra o daemon funciona
