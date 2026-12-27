@@ -192,8 +192,8 @@ async function daemonStartMessage() {
   const outcome = await Promise.race([run, late]);
   clearTimeout(timer);
   if (outcome !== LATE) return outcome;
-  const guard = httpMode() ? 'os hooks http falham aberto (ferramentas sem guard) até ele subir' : 'o guard de comando já vale';
-  return `token-guard: o daemon ainda estava subindo no fim do prazo do hook; ${guard} e o daemon termina de subir sozinho.`;
+  const guard = httpMode() ? 'até ele subir os hooks http falham aberto (ferramentas sem guard)' : 'o guard de comando já vale';
+  return `token-guard: o daemon ainda estava subindo no fim do prazo do hook; ${guard}. O daemon termina de subir sozinho.`;
 }
 
 async function main() {

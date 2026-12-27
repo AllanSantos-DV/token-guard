@@ -61,6 +61,14 @@ check('com o SID estável do usuário: também sai com 2', sameUser.status === 2
 const byArgument = runServer([userEndpoint], envWithout());
 check('endpoint do usuário passado como argumento: também sai com 2', byArgument.status === 2 && /recusado/.test(byArgument.stderr || ''), `status ${byArgument.status} ${byArgument.stderr}`);
 
+const otherSid = runServer([userEndpoint], { ...envWithout(), TOKEN_GUARD_SID: `outro-${process.pid}` });
+check('argumento com o endpoint do usuário e outro SID no ambiente: também sai com 2', otherSid.status === 2, `status ${otherSid.status} ${otherSid.stderr}`);
+
+if (process.platform === 'win32') {
+  const upper = runServer([userEndpoint.toUpperCase()], envWithout());
+  check('o mesmo pipe escrito em outra caixa: também sai com 2', upper.status === 2, `status ${upper.status} ${upper.stderr}`);
+}
+
 console.log('\n  [hook da cópia]');
 const payload = { hook_event_name: 'PostToolUse', session_id: 's', cwd: COPY, tool_name: 'Bash', tool_input: { command: 'echo' }, tool_response: { stdout: 'x' } };
 const hook = spawnSync(process.execPath, [path.join(COPY, 'adapters', 'post-hook.cjs'), '--hook-origin=token-guard'], { input: JSON.stringify(payload), env: envWithout(), encoding: 'utf8', timeout: 20000, windowsHide: true });

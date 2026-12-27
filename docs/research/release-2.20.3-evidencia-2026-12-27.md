@@ -125,4 +125,5 @@ uma por vez, com a sondagem instrumentada e as chamadas síncronas dos daemons c
 | leitura de arquivo de poucos bytes | até 563 ms; o próprio processo do teste também para por centenas de ms |
 
 O token é lido na subida do daemon, não a cada pedido. O prazo da sondagem do teste passou a ser o do hook http
-(10 s). Controle: sem a troca (`handover:false`), 50 sondagens falham e o teste fica vermelho.
+(10 s). Controle manual, fora da suíte: com um preload que força `handover: false` em `swapDaemon`, 50 sondagens
+falham e o teste fica vermelho.

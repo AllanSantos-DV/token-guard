@@ -759,7 +759,7 @@ function start(endpointOverride) {
 
 if (require.main === module) {
   const given = process.argv[2];
-  const refusal = !given || given === defaultEndpoint() ? require('../lib/daemon-proto.cjs').userEndpointRefusal() : null;
+  const refusal = require('../lib/daemon-proto.cjs').userEndpointRefusal({ endpoint: given || defaultEndpoint() });
   if (refusal) {
     process.stderr.write(`${refusal}\n`);
     process.exit(2);
