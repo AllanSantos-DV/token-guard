@@ -63,6 +63,18 @@ for (const target of ['codex', 'cursor']) {
 
 // Sem a config em vigor no log, um arquivo de fora do teste que libere tudo não deixa rastro.
 if (fail) console.error('  config em vigor:', CFG.load(TMP, 'codex')._source, CFG.configFilesInEffect(TMP));
+console.log('\n  [nome de pasta que parece flag de teto não libera]');
+for (const name of ['relatorios-l2025', 'v-L3', 'x-include', 'meu-head -n 5', 'a-first 5']) {
+  const dir = path.join(TMP, name);
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'server.log.txt'), 'x'.repeat(120000), 'utf8');
+  const file = path.join(dir, 'server.log.txt');
+  check(`cat em "${name}" nega`, (decide(bash(`cat "${file}"`), { target: 'codex' }) || {}).rule === 'blindRead');
+  check(`ls -R em "${name}" nega`, decide(bash(`ls -R "${dir}"`), { target: 'claude' }) !== null);
+  check(`cat em "${name}" com pipe de teto libera`, decide(bash(`cat "${file}"|head -50`), { target: 'codex' }) === null);
+}
+check('ls -R de pasta comum nega', decide(bash(`ls -R "${TMP}"`), { target: 'claude' }) !== null);
+
 console.log('\n  [claude e sem alvo: idêntico, libera]');
 for (const opts of [{ target: 'claude' }, {}, undefined, { target: 'copilot' }, { target: 'mcp' }]) {
   const tag = opts && opts.target ? opts.target : 'sem alvo';
