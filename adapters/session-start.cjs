@@ -28,6 +28,7 @@ const AU = require('../lib/auto-update.cjs');
 const DR = require('../lib/dupread.cjs');
 const CT = require('../lib/contract.cjs');
 const H = require('../lib/claude-hooks.cjs');
+const TRAY = require('../lib/tray-probe.cjs');
 const { PROTOCOL_VERSION, PACKAGE_VERSION } = require('../lib/daemon-proto.cjs');
 const DH = require('./daemon-http.cjs');
 
@@ -208,6 +209,7 @@ async function main() {
 
   // O que não depende do daemon sai primeiro: sob CPU cheia a espera dele pode consumir o prazo do hook.
   const codex = codexNotice(installedCodex());
+  const tray = TRAY.unavailable();
   const report = AU.takeReport();
   const notice = AU.availableNotice(PACKAGE_VERSION);
   launchAutoUpdate();
@@ -216,6 +218,7 @@ async function main() {
   const daemonMessage = await daemonStartMessage();
   if (daemonMessage) messages.push(daemonMessage);
   if (codex) messages.push(codex);
+  if (tray) messages.push(`token-guard: ${tray}`);
   if (report) messages.push(report);
   if (notice) messages.push(notice);
 

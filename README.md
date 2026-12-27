@@ -253,6 +253,32 @@ abaixo disso o custo é irrelevante e a disciplina só atrapalha.
 
 Um guard sem saída de emergência vira dívida. Estas cinco existem de propósito.
 
+Sem abrir o arquivo, a mesma config do usuário se ajusta pelo terminal:
+
+```bash
+token-guard rule shellDump off                       # liga ou desliga uma regra
+token-guard allow node_modules/@minha-lib/types      # libera um caminho (noisePath/blindRead)
+```
+
+Quando o mesmo arquivo é barrado 3 vezes entre os bloqueios recentes, o `token-guard status` imprime o `allow` pronto.
+
+### Orçamento de tokens no CI
+
+`audit --max-tokens N` sai 1 quando o repositório, sem build e dependências, passa de N tokens. No GitHub Actions:
+
+```yaml
+- run: npx -y @allansantos-dev/token-guard audit --no-cache --max-tokens 200000
+```
+
+Como gancho local, em `.git/hooks/pre-commit`:
+
+```sh
+#!/bin/sh
+npx -y @allansantos-dev/token-guard audit --no-cache --max-tokens 200000 >/dev/null
+```
+
+Para anexar o relatório a um pull request, gere-o com `audit --md > auditoria.md`.
+
 ### Aviso de nova versão
 
 `token-guard status` e `token-guard --version` checam, sob demanda, se há uma versão mais nova publicada no npm; o SessionStart do Claude

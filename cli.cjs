@@ -7,6 +7,8 @@
  *   npx @allansantos-dev/token-guard audit [caminho] [--md|--json] [--top N]
  *   npx @allansantos-dev/token-guard status [caminho]
  *   npx @allansantos-dev/token-guard setup [--no-open]
+ *   npx @allansantos-dev/token-guard rule <regra> on|off
+ *   npx @allansantos-dev/token-guard allow <trecho-do-caminho>
  *   npx @allansantos-dev/token-guard contract [caminho]
  *   npx @allansantos-dev/token-guard test
  *
@@ -102,6 +104,57 @@ function recentBlockLines(blocks) {
   return ['  últimos bloqueios:', ...blocks.map((b) => `    ${hour(b.t)} ${[b.rule, b.tool, b.detail].filter(Boolean).join(' · ')}`)];
 }
 
+/** Regras que a `allowlist` alcança: as que julgam um caminho. */
+const ALLOWABLE_RULES = ['blindRead', 'noisePath'];
+const REPEATED_BLOCKS = 3;
+
+/**
+ * Arquivos barrados repetidas vezes na leitura e ainda fora da allowlist. Detalhe de comando de shell não é caminho,
+ * e um detalhe cortado liberaria mais que o arquivo: nenhum dos dois vira sugestão.
+ * @returns {{path:string, rule:string, count:number}[]}
+ */
+function allowSuggestions(s, allowlist) {
+  const { isRead } = require('./lib/dupread.cjs');
+  const { isAllowlisted } = require('./lib/rules.cjs');
+  const seen = new Map();
+  for (const e of s.recent || []) {
+    if (e.kind !== 'deny' || !ALLOWABLE_RULES.includes(e.rule) || !isRead(e.tool)) continue;
+    if (!e.detail || e.detail.length >= 120 || e.detail.includes('"') || isAllowlisted(e.detail, allowlist)) continue;
+    const hit = seen.get(e.detail) || { path: e.detail, rule: e.rule, count: 0 };
+    hit.count += 1;
+    seen.set(e.detail, hit);
+  }
+  return [...seen.values()].filter((h) => h.count >= REPEATED_BLOCKS);
+}
+
+const allowLines = (list) => list.map((h) =>
+  `  liberar?         ${h.path} foi barrado ${h.count} vezes (${h.rule}); se a leitura inteira é necessária: token-guard allow "${h.path}"`);
+
+/** Grava pela porta única de config e diz onde; devolve o código de saída. */
+function saveConfig(patch, done) {
+  const r = require('./lib/config-edit.cjs').save(patch);
+  if (!r.ok) {
+    console.error(`token-guard: ${r.error}`);
+    return 1;
+  }
+  console.log(`  ${done} em ${r.file} (a config de um repositório continua mandando nele)`);
+  return 0;
+}
+
+/** `rule <regra> on|off` */
+function ruleCommand([id, state]) {
+  if (state !== 'on' && state !== 'off') {
+    console.error(`token-guard: uso: token-guard rule <${require('./lib/config-edit.cjs').RULE_IDS.join('|')}> on|off`);
+    return 1;
+  }
+  return saveConfig({ rules: { [id]: state === 'on' } }, `regra ${id} ${state === 'on' ? 'ligada' : 'desligada'}`);
+}
+
+/** `allow <trecho-do-caminho>` */
+function allowCommand([entry]) {
+  return saveConfig({ allow: entry || '' }, `"${entry}" liberado nas regras que julgam caminho`);
+}
+
 /** Contrato de saída em vigor em `root`: se há seções e quantas regras cada gatilho tem. */
 function contractSummary(root) {
   const c = require('./lib/contract.cjs').load(root);
@@ -147,6 +200,7 @@ async function status(args) {
       saved: s.error ? s : { since: s.since, today: s.today, total: s.total,
         usd: require('./lib/cost.cjs').savingsUsd({ today: s.today.tokensSaved, total: s.total.tokensSaved }, require('./lib/cost.cjs').pricesFrom(cfg)) },
       recentBlocks: s.error ? [] : recentBlocks(s),
+      allowSuggestions: s.error ? [] : allowSuggestions(s, cfg.allowlist),
       contract: await attempt(() => contractSummary(root)).then((c) => (c.error ? { loaded: false, error: c.error } : c)),
       savedHere: await attempt(() => {
         const r = require('./lib/events.cjs').forRepo(root);
@@ -156,6 +210,7 @@ async function status(args) {
       scout: await attempt(() => require('./lib/daemon-status.cjs').inspectScout()),
       installedTargets: installedTargets(),
       codex: await attempt(() => codexStatus()),
+      trayUnavailable: await attempt(() => require('./lib/tray.cjs').unavailable()),
     };
     const summary = await attempt(() => require('./lib/daemon-status.cjs').activity({ daemon: out.daemon, codex: out.codex, targets: out.installedTargets }));
     out.active = summary.error ? null : summary.active;
@@ -186,6 +241,7 @@ async function status(args) {
     for (const line of savingsLines(require('./lib/events.cjs').summary(), prices)) console.log(line);
     for (const line of repoLines(require('./lib/events.cjs').forRepo(root), prices)) console.log(line);
     for (const line of recentBlockLines(recentBlocks(require('./lib/events.cjs').summary()))) console.log(line);
+    for (const line of allowLines(allowSuggestions(require('./lib/events.cjs').summary(), cfg.allowlist))) console.log(line);
   } catch (e) {
     console.log(`  economia:        não foi possível ler os eventos (${e.message})`);
   }
@@ -206,6 +262,12 @@ async function status(args) {
     console.log(`  scout:           ${require('./lib/daemon-status.cjs').inspectScout().verdict}`);
   } catch (e) {
     console.log(`  scout:           não foi possível inspecionar (${e.message})`);
+  }
+  try {
+    const why = require('./lib/tray.cjs').unavailable();
+    if (why) console.log(`  bandeja:         indisponível — ${why}`);
+  } catch (e) {
+    console.log(`  bandeja:         não foi possível inspecionar (${e.message})`);
   }
   const installed = installedTargets();
   if (installed) {
@@ -276,6 +338,11 @@ function help() {
 
     status [caminho] [--json]  Mostra a configuração ativa (--json: o mesmo, para script).
 
+    rule <regra> on|off   Liga ou desliga uma regra na config do usuário (a mesma da tela).
+
+    allow <trecho>        Libera um caminho (substring) nas regras que julgam caminho:
+                          blindRead e noisePath.
+
     setup                 Abre a tela de configurações no navegador: escolha o que
                           o token-guard barra, em quais IDEs, e veja o que ele já
                           barrou e poupou. Sobe o daemon se preciso.
@@ -342,6 +409,10 @@ if (cmd === 'status') {
   status(rest).then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });
 } else if (cmd === 'uninstall') {
   require('./lib/uninstall.cjs').main(rest).then((code) => process.exit(code)).catch((e) => { console.error(e); process.exit(1); });
+} else if (cmd === 'rule') {
+  process.exit(ruleCommand(rest));
+} else if (cmd === 'allow') {
+  process.exit(allowCommand(rest));
 } else if (cmd === 'setup') {
   setup(rest).then((code) => process.exit(code)).catch((e) => { console.error(e); process.exit(1); });
 } else if (cmd === '--version' || cmd === '-v' || cmd === 'version') {

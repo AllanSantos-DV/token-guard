@@ -15,7 +15,11 @@ const CFG = require('./lib/config.cjs');
 const AUDIT = require('./lib/audit.cjs');
 const { stateDir } = require('./lib/statedir.cjs');
 
-const argv = process.argv.slice(2);
+// `--opção=valor` vale o mesmo que `--opção valor`: a forma ignorada desligaria o gate de CI sem avisar.
+const argv = process.argv.slice(2).flatMap((a) => {
+  const m = /^(--top|--max-tokens)=(.*)$/.exec(a);
+  return m ? [m[1], m[2]] : [a];
+});
 const flag = (f) => argv.includes(f);
 const opt = (f, d) => {
   const i = argv.indexOf(f);

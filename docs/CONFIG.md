@@ -67,6 +67,12 @@ tela mostra o erro. Você pode editar o arquivo à mão; a tela acompanha a muda
 O registro do que foi barrado e poupado fica em `~/.token-guard/events.jsonl` (uma linha por evento, aparado acima de 2 MB).
 O registro do que o contrato injetou fica em `~/.token-guard/injections.jsonl` (origem, motivo, seções, tamanho; aparado acima de 256 KB).
 
+## `rule` e `allow` no terminal
+
+`token-guard rule <regra> on|off` e `token-guard allow <trecho-do-caminho>` gravam no mesmo arquivo da tela. `allow`
+acrescenta à `allowlist` (sem repetir) e recusa trecho com menos de 3 caracteres, porque a entrada vale como substring.
+Para retirar uma entrada, edite o arquivo.
+
 ## `contract.skip`
 
 `{ "contract": { "skip": ["codigo"] } }` tira seções inteiras do contrato (`sempre`, `codigo`, `teste`, `docs`, `subagente`)

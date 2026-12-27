@@ -7,6 +7,8 @@
 
 ## Aberto
 
+Fechado na 2.20.3: a bandeja sem `conhost.exe`/`powershell.exe` falhava em silêncio (`test/tray.test.cjs`) e a marca de subida do daemon ficava solta no `%TEMP%` (`test/daemon-corridas.test.cjs`).
+
 Fechado na 2.20.3: B12, o ícone da bandeja sumia depois da troca do daemon (desde a 2.19.5). O ícone passou a viver solto do daemon e é substituído pelo do código novo; o estado "daemon fora" passa a existir de fato. Prova: `test/tray-vida.test.cjs` (3 passavam e 5 falhavam antes; 8/0 depois). Na instalação real, após a troca do daemon há um único ícone, conferido em captura.
 
 Fechado na 2.19.1:
@@ -36,6 +38,10 @@ Lente irmã da 2.19.5. L21 a L24 são itens de negócio (mudam como o usuário u
 - L23: **Decidido (Jarvis, 15/11/2026):** não construído agora; muda como o usuário usa o produto, então aguarda o dono. **Item de negócio, nada técnico aberto.** `statusLine` do Claude Code com a janela de contexto e a economia; o instalador faz merge sem sobrescrever um `statusLine` existente e o `uninstall` o remove. Ganho alto em visibilidade; esforço médio; reaproveita `lib/events.cjs`, `lib/cost.cjs`, o merge de settings do `install.cjs`, `lib/uninstall.cjs`.
 - L24: **Decidido (Jarvis, 15/11/2026):** não construído agora; muda como o usuário usa o produto, então aguarda o dono. **Item de negócio, nada técnico aberto.** Resumo da economia local desde a última sessão, no `SessionStart`, calculado de arquivos que já estão na máquina e só quando há o que mostrar. Ganho médio; esforço baixo; reaproveita `adapters/session-start.cjs`, `lib/events.cjs` (L11).
 - L25: sugerir `noiseDirsExtra` a partir do `audit`, só como texto impresso, sem mudar o comportamento. Ganho médio; esforço baixo a médio; reaproveita `lib/audit.cjs`, `lib/config.cjs`. Fechado em develop (test/audit-noise-suggest.test.cjs); nenhum item técnico aberto.
+
+Lente irmã da 2.20.3 (só código e docs). Os três candidatos eram aditivos e foram construídos: receita de CI para `--max-tokens` (README), `rule`/`allow` no terminal e a sugestão de `allow` no `status` (`test/liberar-pelo-terminal.test.cjs`). Nenhum substitutivo.
+
+- **Decidido (Jarvis, 27/12):** não construir agora o comando de custo para as sessões do Codex: exigiria um leitor do formato de sessão do Codex ainda não verificado e uma tabela de preços GPT.
 
 Lente irmã da 2.20.1. Os quatro candidatos aditivos foram construídos (poupança por repositório e `--sessao`/`--ultima` no `cost`; últimos bloqueios e contrato visível no `status`). Os três substitutivos não foram construídos:
 

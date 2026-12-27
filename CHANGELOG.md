@@ -15,6 +15,8 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - **Cursor:** o hook não espera o daemon subir e sai assim que responde.
 - **O ícone da bandeja não some mais quando o daemon é trocado ou sai.** Ele passa a viver solto do daemon: numa atualização o ícone é substituído pelo da versão nova, com o daemon fora fica cinza e religa no clique, e o `uninstall` o fecha.
 - Com a máquina sem CPU, o hook não desiste mais do payload antes de lê-lo (a chamada passava sem guard).
+- Sem `conhost.exe` ou `powershell.exe` no `PATH` o ícone da bandeja não falha mais em silêncio: o `status` (`trayUnavailable` no `--json`), o início de sessão e o `daemon.log` dizem o que falta.
+- A marca que evita duas subidas do daemon vive em `tmp/<versão>/` na pasta de dados do usuário (`%LOCALAPPDATA%\token-guard` no Windows) e é reaproveitada, sem arquivo solto no `%TEMP%`.
 - Um caminho com trecho parecido com flag (`relatorios-l2025`, `v-L3`, `x-include`) não desliga mais o bloqueio de leitura e listagem pelo shell.
 - O instalador repete o `rename` do `settings.json` e do `config.toml` do Codex por até 5 s quando outro processo os está lendo (EPERM/EBUSY no Windows).
 - Os hooks e o `status` não carregam mais o servidor do daemon só para ler constantes de protocolo (`lib/daemon-proto.cjs`).
@@ -22,13 +24,17 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Acrescentado
 - **Quem não usa o Claude Code também se atualiza e fica sabendo.** Servidor MCP, hook do Codex, hook do Cursor e extensão do Copilot disparam o auto-update (1× por dia, só com `init` registrado); o aviso de versão nova ou atualizada aparece no `token_guard_status`, como aviso do hook no Codex e no log da sessão do Copilot.
+- `token-guard rule <regra> on|off` e `token-guard allow <caminho>` ajustam a config do usuário sem abrir a tela.
+- `token-guard status` sugere o `allow` para o arquivo barrado 3 vezes entre os bloqueios recentes (`allowSuggestions` no `--json`).
+- README: receita de orçamento de tokens no CI e no pre-commit.
 - `token-guard status` marca a cópia instalada que ficou em versão anterior.
-- `token-audit --max-tokens N` sai 1 quando o repositório, sem build e dependências, passa do limite, para gate de CI.
+- `token-audit --max-tokens N` (ou `--max-tokens=N`) sai 1 quando o repositório, sem build e dependências, passa do limite, para gate de CI.
 
 ### Testes
 - Nova suíte `hook-sem-espera` e `bench/hook-load.cjs` (latência dos cinco hooks em repouso, com 8 sessões e com todos os núcleos ocupados, num HOME isolado).
 - O selftest da cópia instalada ganhou teto de 300 s: em máquina carregada ele passa de 90 s.
 - Nova suíte `atualizacao-fora-do-claude`.
+- Nova suíte `liberar-pelo-terminal`.
 - Nova suíte `tray-vida`: o ícone da bandeja sobrevive à troca e à saída do daemon e fecha no `uninstall`.
 - Nova suíte `hook-preso`: cada adapter de comando sai com um handle pendente, a saída grande chega inteira, o payload é lido depois de o processo ficar sem CPU e a troca do daemon sobrevive à saída do hook.
 

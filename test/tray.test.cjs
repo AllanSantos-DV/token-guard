@@ -6,6 +6,7 @@
  * Garantias:
  *   · só sobe no Windows, com `ui.tray` ligado e sem TOKEN_GUARD_TRAY=off;
  *   · sobe oculto (conhost --headless, windowsHide) e desanexado do daemon;
+ *   · sem conhost.exe ou powershell.exe no PATH não tenta subir: diz o que falta, no log e no `status`;
  *   · o script parseia no PowerShell 5.1 e desenha um ícone DIFERENTE por estado (pixels reais, em arquivo);
  *   · o script lê o estado por fluxo (SSE), não por consulta em laço.
  */
@@ -36,19 +37,46 @@ console.log('\n  [quando o ícone sobe]');
   check('TOKEN_GUARD_TRAY=off: não sobe', TRAY.ensure({ platform: 'win32', spawnFn, cfg: { ui: { tray: true } } }).skipped === 'TOKEN_GUARD_TRAY=off' && !calls.length);
 
   delete process.env.TOKEN_GUARD_TRAY;
+  const full = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-tray-full-'));
+  for (const name of ['conhost.exe', 'powershell.exe']) fs.writeFileSync(path.join(full, name), '');
+  const on = { platform: 'win32', spawnFn, path: full, cfg: { ui: { tray: true } } };
   check('fora do Windows: não sobe', /só existe no Windows/.test(TRAY.ensure({ platform: 'linux', spawnFn, cfg: { ui: { tray: true } } }).skipped) && !calls.length);
   check('ui.tray desligado na config: não sobe', /ui\.tray/.test(TRAY.ensure({ platform: 'win32', spawnFn, cfg: { ui: { tray: false } } }).skipped) && !calls.length);
-  const r = TRAY.ensure({ platform: 'win32', spawnFn, cfg: { ui: { tray: true } } });
+  const r = TRAY.ensure(on);
   check('Windows + ligado: sobe', r.started === true && calls.length === 1, r);
   const c = calls[0] || { args: [], opts: {} };
   check('sobe sob conhost --headless (nunca pisca console)', c.cmd === 'conhost.exe' && c.args[0] === '--headless' && c.args[1] === 'powershell.exe', c);
   check('sem janela, desanexado, no script da bandeja', c.opts.windowsHide === true && c.opts.detached === true && c.opts.stdio[0] === 'pipe' && c.args.includes(TRAY.SCRIPT) && c.args.includes('-STA'));
   check('solta o ícone do daemon e não troca o que já está de pé', c.args.includes('-Detach') && !c.args.includes('-Replace'), c.args);
-  TRAY.ensure({ platform: 'win32', spawnFn, replace: true, cfg: { ui: { tray: true } } });
+  TRAY.ensure({ ...on, replace: true });
   check('o daemon que parte pede o lugar do ícone antigo', calls.length === 2 && calls[1].args.includes('-Replace'), calls[1] && calls[1].args);
   check('SID isolado usa um mutex próprio, nunca o do usuário', TRAY.mutexName() !== 'Local\\TokenGuardTray' && c.args.includes(TRAY.mutexName()), c.args);
-  const boom = TRAY.ensure({ platform: 'win32', cfg: { ui: { tray: true } }, spawnFn: () => { throw new Error('sem powershell'); } });
+  const isolated = process.env.TOKEN_GUARD_SID;
+  const own = require('../lib/daemon-proto.cjs').defaultWindowsSid();
+  process.env.TOKEN_GUARD_SID = process.platform === 'win32' ? own.toUpperCase() : String(process.uid);
+  check('o SID do próprio usuário no ambiente disputa o mesmo ícone de quem não o tem', TRAY.mutexName() === 'Local\\TokenGuardTray', TRAY.mutexName());
+  process.env.TOKEN_GUARD_SID = isolated;
+  const boom = TRAY.ensure({ ...on, spawnFn: () => { throw new Error('sem powershell'); } });
   check('falha ao subir vira motivo legível, não exceção (fail-open)', boom.started === false && boom.reason === 'sem powershell', boom);
+
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-tray-path-'));
+  const before = calls.length;
+  const none = TRAY.ensure({ platform: 'win32', spawnFn, path: bare, cfg: { ui: { tray: true } } });
+  check('sem os binários: não sobe e diz o que falta', none.started === false && calls.length === before && /conhost\.exe e powershell\.exe/.test(none.reason || ''), none);
+  fs.writeFileSync(path.join(bare, 'conhost.exe'), '');
+  const half = TRAY.ensure({ platform: 'win32', spawnFn, path: bare, cfg: { ui: { tray: true } } });
+  check('só o powershell falta: o aviso nomeia só ele', half.started === false && /falta powershell\.exe/.test(half.reason || ''), half);
+  check('a mesma frase serve ao status e ao início de sessão', TRAY.unavailable({ platform: 'win32', path: bare, cfg: { ui: { tray: true } } }) === half.reason);
+  check('com a bandeja desligada não há aviso', TRAY.unavailable({ platform: 'win32', path: bare, cfg: { ui: { tray: false } } }) === null);
+  fs.rmSync(bare, { recursive: true, force: true });
+  fs.rmSync(full, { recursive: true, force: true });
+
+  if (process.platform === 'win32') {
+    const env = { ...process.env, PATH: path.dirname(process.execPath), TOKEN_GUARD_TRAY: '' };
+    delete env.Path;
+    const st = spawnSync(process.execPath, [path.join(__dirname, '..', 'cli.cjs'), 'status'], { env, encoding: 'utf8', windowsHide: true, timeout: 60000 });
+    check('o status de uma máquina sem os binários mostra o aviso', /bandeja:\s+indisponível.*conhost\.exe/.test(st.stdout), st.stdout.slice(-400) + st.stderr);
+  }
 
   if (saved === undefined) delete process.env.TOKEN_GUARD_TRAY; else process.env.TOKEN_GUARD_TRAY = saved;
   process.env.TOKEN_GUARD_TRAY = 'off';

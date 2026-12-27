@@ -109,6 +109,8 @@ fs.mkdirSync(path.join(repo, 'node_modules'));
 fs.writeFileSync(path.join(repo, 'node_modules', 'dep.js'), 'x'.repeat(800000));
 check('dependência não conta para o limite', audit('--max-tokens', '100000').status === 0);
 check('limite inválido sai 2', audit('--max-tokens', 'muito').status === 2);
+check('a forma --max-tokens=N vale o mesmo gate', audit('--max-tokens=10').status === 1 && audit('--max-tokens=1000000').status === 0);
+check('--max-tokens= sem número sai 2', audit('--max-tokens=').status === 2);
 fs.rmSync(repo, { recursive: true, force: true });
 
 console.log(`\n  atualizacao-fora-do-claude: ${pass} passaram · ${fail} falharam`);

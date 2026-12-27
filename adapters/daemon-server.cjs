@@ -573,7 +573,10 @@ function start(endpointOverride) {
       else if (sync.changed) process.stderr.write(`token-guard daemon: ${sync.changed} hook(s) http do Claude Code reapontado(s) para a porta ${port}\n`);
       // Ícone na bandeja: um por usuário; o que sobrou do daemon anterior dá lugar ao deste código.
       const tray = TRAY.ensure({ replace: true });
-      if (!tray.started && tray.reason) process.stderr.write(`token-guard daemon: ícone da bandeja não iniciado (${tray.reason})\n`);
+      if (!tray.started && tray.reason) {
+        process.stderr.write(`token-guard daemon: ícone da bandeja não iniciado (${tray.reason})\n`);
+        DL.logLifecycle('tray-off', { reason: tray.reason });
+      }
       return port;
     }, (err) => {
       // Fail-loud: sem HTTP, o hook do Claude Code cai em conexão recusada
