@@ -307,7 +307,7 @@ const MATCHER_COPILOT =
   'powershell|pwsh|terminal|run_command|execute_command|find_files|cat_file|open_file|ripgrep)';
 
 /** O Claude Code usa nomes proprios e capitalizados; o matcher e regex sobre eles. */
-const MATCHER_CLAUDE = 'Read|Grep|Glob|Bash|LS|NotebookRead|Search';
+const MATCHER_CLAUDE = 'Read|Grep|Glob|Bash|PowerShell|LS|NotebookRead|Search';
 
 /* ------------------------------------------------------------------ */
 /* Claude Code — hook http servido pelo daemon (A16) + SessionStart (A17) */

@@ -180,7 +180,7 @@ console.log('\n  [máquina] preservação de assets do usuário');
     tgPre3.length === 1 && !JSON.stringify(tgPre3).includes('legacy'),
     JSON.stringify(tgPre3));
   check('matcher drift é atualizado para a cobertura atual',
-    tgPre3[0]?.matcher === 'Read|Grep|Glob|Bash|LS|NotebookRead|Search',
+    tgPre3[0]?.matcher === 'Read|Grep|Glob|Bash|PowerShell|LS|NotebookRead|Search',
     tgPre3[0]?.matcher);
   const tgPost3 = s3.hooks.PostToolUse.filter((e) => JSON.stringify(e).includes('token-guard'));
   check('dedup enxerga TODOS os hooks da entrada (não só hooks[0])',
@@ -247,7 +247,7 @@ console.log('\n  [claude] hook http opt-in (--http-hooks) + SessionStart');
     check(`${ev}: header X-Token-Guard igual ao token do perfil`, Boolean(hs[0] && hs[0].headers && hs[0].headers['X-Token-Guard'] === token), hs[0]);
   }
   const preEntry = st.hooks.PreToolUse.find((e) => JSON.stringify(e).includes('/token-guard/pre'));
-  check('PreToolUse http mantém o matcher de cobertura', Boolean(preEntry && preEntry.matcher === 'Read|Grep|Glob|Bash|LS|NotebookRead|Search'), preEntry);
+  check('PreToolUse http mantém o matcher de cobertura', Boolean(preEntry && preEntry.matcher === 'Read|Grep|Glob|Bash|PowerShell|LS|NotebookRead|Search'), preEntry);
   const ss = tg('SessionStart');
   check('SessionStart: 1 hook de comando para o session-start.cjs', ss.length === 1 && ss[0].type === 'command' && /session-start\.cjs/.test(ss[0].command), ss);
   check('forasteiros preservados (http de outro projeto, comando irmão na mesma entrada)',
