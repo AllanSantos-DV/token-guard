@@ -476,7 +476,7 @@ Quatro leituras honestas desses números:
 - **A primeira chamada da sessão era a cara** (1,2–1,4 s aqui): ela esperava o daemon
   subir. Desde a 2.6.0 o hook `SessionStart` sobe o daemon antes da primeira ferramenta.
 
-**Hook http do Claude Code (2.6.0, opt-in com `--http-hooks`).** Com ele, o Claude Code faz POST
+**Hook http do Claude Code (opt-in com `--http-hooks`).** Com ele, o Claude Code faz POST
 do evento para o daemon já de pé — nenhum processo nasce por chamada. Medido em outra
 máquina (Windows, Node v24.14.1, sem o antivírus corporativo), mediana de 25, o mesmo
 `deny`: **hook http 1,4 ms** (p95 2,2) contra **hook de comando 108,8 ms** (p95 110,6).

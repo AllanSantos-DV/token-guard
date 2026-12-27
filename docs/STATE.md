@@ -28,7 +28,7 @@ contrato de saída. Princípios: fail-open, zero dependências, todo bloqueio en
   (`POST /token-guard/pre|post|prompt`), o MCP do Codex por url (`POST /token-guard/mcp`) e a tela de setup.
 - A porta nunca é fixa: o daemon sobe numa porta livre, grava `~/.token-guard/daemon-http.json`, e reaponta as URLs dos hooks
   no `settings.json` do Claude Code e a `url` do MCP no `config.toml` do Codex. A URL do hook leva `hook-origin` e `port-file`.
-- `SessionStart` (comando) garante o daemon, reaponta e avisa o que falhou; sem daemon, o hook http falha aberto.
+- `SessionStart` (comando) garante o daemon, reaponta e avisa o que falhou; sem daemon, o hook de comando (padrão) decide em processo e o hook http (`--http-hooks`) falha aberto.
 - Auto-update ligado por padrão (`TOKEN_GUARD_AUTO_UPDATE=off` desliga), com aviso visível ao instalar e ao atualizar.
 
 ## Como testar e publicar

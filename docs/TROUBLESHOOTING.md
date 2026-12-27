@@ -68,9 +68,8 @@ Chave com tipo errado volta ao default individual (não derruba as demais).
 O piso do spawn de Node domina (antivírus). Meça:
 `node bench/latency.cjs` — compare hook vs `node -e "0"`. Se o custo for do
 runtime, prefira um caminho sem processo por chamada: o plugin no Copilot, o hook
-http no Claude Code (padrão desde a 2.6.0 — confira em `~/.claude/settings.json` se
-os hooks do token-guard são `type: "http"`) e o `mcp_tool` no Codex. No modo
-repositório, confie no `matcher` do hooks.json.
+http no Claude Code (opt-in: `init --target claude --http-hooks`) e o `mcp_tool` no
+Codex. No modo repositório, confie no `matcher` do hooks.json.
 
 ## Claude Code: hook http não bloqueia
 

@@ -104,10 +104,9 @@ o padrão voltar a carregar regra de comentário ou se `skip` não calar a seç�
    em disco sobrevive); o prompt seguinte entrega de novo o conjunto que a evidência pede. `resume`
    e `startup` não mexem: o histórico volta com o texto.
 4. **Texto declarativo, sem ordem**, para não acionar a defesa contra prompt injection.
-5. **Um processo por categoria.** `UserPromptSubmit`, `PreToolUse` e `PostToolUse` são atendidos
-   pelo daemon por hook http (nenhum processo por chamada). Só `SessionStart` e `SubagentStart`
-   são hook de comando, porque o harness não os aceita por http; ambos declaram
-   `--hook-origin=token-guard`.
+5. **Origem declarada.** Os hooks do Claude Code são de comando e declaram
+   `--hook-origin=token-guard`. Com `--http-hooks`, `UserPromptSubmit`, `PreToolUse` e
+   `PostToolUse` passam a ser atendidos pelo daemon por hook http (nenhum processo por chamada).
 6. **Observável.** Cada injeção vira uma linha em `~/.token-guard/injections.jsonl`
    (`origin`, `target`, `session`, `reason`: `inicio` | `evidencia` | `compact` | `clear`,
    `sections`, `chars`, `tokens`), aparado acima de 256 KB.
