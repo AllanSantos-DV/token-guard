@@ -19,9 +19,15 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - Os hooks e o `status` não carregam mais o servidor do daemon só para ler constantes de protocolo (`lib/daemon-proto.cjs`).
 - Nos primeiros instantes depois que o daemon sobe, a memória de releitura pode estar dividida entre o caminho local e o daemon: faltam alguns stubs de releitura, nunca há bloqueio indevido. O início de sessão sobe o daemon antes da primeira ferramenta.
 
+### Acrescentado
+- **Quem não usa o Claude Code também se atualiza e fica sabendo.** Servidor MCP, hook do Cursor e extensão do Copilot disparam o auto-update (1× por dia, só com `init` registrado); o aviso de versão nova ou atualizada aparece no `token_guard_status`, como aviso do hook no Codex e no log da sessão do Copilot.
+- `token-guard status` marca a cópia instalada que ficou em versão anterior.
+- `token-audit --max-tokens N` sai 1 quando o repositório passa do limite, para gate de CI.
+
 ### Testes
 - Nova suíte `hook-sem-espera` e `bench/hook-load.cjs` (latência dos cinco hooks em repouso, com 8 sessões e com todos os núcleos ocupados, num HOME isolado).
 - O selftest da cópia instalada ganhou teto de 300 s: em máquina carregada ele passa de 90 s.
+- Nova suíte `atualizacao-fora-do-claude`.
 - Nova suíte `tray-vida`: o ícone da bandeja sobrevive à troca e à saída do daemon e fecha no `uninstall`.
 - Nova suíte `hook-preso`: cada adapter de comando sai com um handle pendente, a saída grande chega inteira, o payload é lido depois de o processo ficar sem CPU e a troca do daemon sobrevive à saída do hook.
 

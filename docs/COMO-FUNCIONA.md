@@ -143,4 +143,4 @@ de classificar a frase do usuário. Detalhes em [CONTRACT.md](CONTRACT.md).
   Claude Code e mostra o que seria barrado hoje.
 
 Nada disso abre conexão de saída. As únicas requisições de rede do projeto são a checagem
-de versão (`status`/`--version`) e o auto-update disparado pelo SessionStart do Claude Code ([SECURITY.md](../SECURITY.md)).
+de versão (`status`/`--version`) e o auto-update disparado pelo SessionStart do Claude Code (e, nos outros harnesses, pelo servidor MCP, pelo hook do Cursor e pela extensão do Copilot) ([SECURITY.md](../SECURITY.md)).

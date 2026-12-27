@@ -208,7 +208,11 @@ async function status(args) {
     console.log(`  scout:           não foi possível inspecionar (${e.message})`);
   }
   const installed = installedTargets();
-  if (installed) console.log(`  alvos instalados: ${installed.join(', ')}`);
+  if (installed) {
+    const AU = require('./lib/auto-update.cjs');
+    const behind = new Map(AU.outdatedCopies(AU.readInstallState(), require('./package.json').version).map((c) => [c.target, c.version]));
+    console.log(`  alvos instalados: ${installed.map((t) => (behind.has(t) ? `${t} (cópia na ${behind.get(t)}, desatualizada)` : t)).join(', ')}`);
+  }
   try {
     const DS = require('./lib/daemon-status.cjs');
     const codex = codexStatus();
@@ -267,6 +271,7 @@ function help() {
                           --md          relatório em markdown
                           --json        dados crus
                           --top N       quantos itens nos rankings
+                          --max-tokens N  sai 1 quando o repositório passa de N tokens (gate de CI)
                           --no-cache    não grava o cache de calibração
 
     status [caminho] [--json]  Mostra a configuração ativa (--json: o mesmo, para script).

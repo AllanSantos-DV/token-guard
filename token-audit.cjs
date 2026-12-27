@@ -22,13 +22,19 @@ const opt = (f, d) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
 
-const positional = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--top');
+const positional = argv.filter((a, i) => !a.startsWith('--') && !['--top', '--max-tokens'].includes(argv[i - 1]));
 const ROOT = path.resolve(positional[0] || process.cwd());
 const TOP = Math.max(1, parseInt(opt('--top', '10'), 10) || 10);
 
 if (!fs.existsSync(ROOT)) {
   console.error(`token-audit: caminho não encontrado: ${ROOT}`);
   process.exit(1);
+}
+
+const MAX_TOKENS = flag('--max-tokens') ? Number(opt('--max-tokens', NaN)) : null;
+if (MAX_TOKENS !== null && !(MAX_TOKENS > 0)) {
+  console.error('token-audit: --max-tokens pede um número maior que zero.');
+  process.exit(2);
 }
 
 const cfg = CFG.load(ROOT);
@@ -45,4 +51,9 @@ if (flag('--json')) {
   console.log(AUDIT.renderMarkdown(result, cfg));
 } else {
   console.log(AUDIT.renderText(result, cfg, { configSource: cfg._source, cachePath }));
+}
+
+if (MAX_TOKENS !== null && result.derived.totalTokens > MAX_TOKENS) {
+  console.error(`token-audit: ${result.derived.totalTokens} tokens passam do limite de ${MAX_TOKENS}.`);
+  process.exitCode = 1;
 }

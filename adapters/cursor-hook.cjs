@@ -125,7 +125,7 @@ async function main() {
 // Só executa quando invocado como hook. Quando importado pelos testes, exporta
 // apenas a tradução — nada de consumir stdin nem escrever em stdout.
 if (require.main === module) {
-  main().catch(() => respond(ALLOW)).then(P.finish);
+  main().catch(() => respond(ALLOW)).then(() => require('../lib/auto-update.cjs').launchIfDue()).then(P.finish);
 }
 
 module.exports = { toCanonical, eventName, workspaceRoot };

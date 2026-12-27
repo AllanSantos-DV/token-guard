@@ -31,6 +31,7 @@ const readline = require('readline');
 const CFG = require('../lib/config.cjs');
 const EV = require('../lib/events.cjs');
 const AUDIT = require('../lib/audit.cjs');
+const AU = require('../lib/auto-update.cjs');
 const { decide } = require('../lib/decide.cjs');
 const H = require('../lib/claude-hooks.cjs');
 
@@ -88,6 +89,8 @@ const TOOLS = [
       lines.push('', `chamadas avaliadas nesta sessão: ${checked}`);
       for (const [rule, n] of Object.entries(byRule)) lines.push(`  ${rule}: ${n}`);
       if (cfg.mode === 'off') lines.push('', 'ATENÇÃO: o guard está DESLIGADO (mode "off" ou TOKEN_GUARD=off).');
+      const notice = AU.userNotice(SERVER.version, 'mcp');
+      if (notice) lines.push('', notice);
       return { text: lines.join('\n') };
     },
   },
@@ -127,6 +130,7 @@ const TOOLS = [
 // Codex: o hook `mcp_tool` chama esta ferramenta no servidor que já está de
 // pé na sessão (sem processo por chamada) e lê a resposta no MESMO contrato
 // do hook de comando. Mesma decide() de todos os harnesses — só a ponte muda.
+let noticeShown = false;
 TOOLS.push({
   name: 'token_guard_hook',
   description:
@@ -149,6 +153,12 @@ TOOLS.push({
     checked += 1;
     if (verdict) byRule[verdict.rule] = (byRule[verdict.rule] || 0) + 1;
     const out = H.preEnvelope(verdict) || {};
+    if (!noticeShown) {
+      noticeShown = true;
+      // O Codex mostra `systemMessage` como aviso ao usuário: é onde ele fica sabendo da versão nova.
+      const notice = AU.userNotice(SERVER.version, 'codex');
+      if (notice) out.systemMessage = notice;
+    }
     return { text: JSON.stringify(out), structured: out };
   },
 });
@@ -221,6 +231,7 @@ function handle(msg) {
 
 /** Transporte stdio: uma mensagem JSON por linha. */
 function start() {
+  AU.launchIfDue();
   const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
   rl.on('line', (line) => {

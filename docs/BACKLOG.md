@@ -7,7 +7,7 @@
 
 ## Aberto
 
-- **B12 · o ícone da bandeja some depois da troca do daemon** (M). Desde a 2.19.5 (`d83a95c`). O sucessor chama `TRAY.ensure()` enquanto o tray antigo ainda segura o mutex `Local\TokenGuardTray`, então o novo sai (`adapters/tray.ps1`); depois o daemon antigo sai e o tray dele morre junto, porque o filho do `conhost --headless` cai quando o pipe de stdin do pai fecha. Proposta: o sucessor pede o tray de novo depois de assumir o pipe e o `tray.ps1` espera o mutex por alguns segundos em vez de sair na hora. Teste: trocar o daemon e conferir um tray vivo, filho do novo. Pelo mesmo mecanismo, o tray também não sobrevive a um daemon que sai por ociosidade: decidir se o estado "daemon fora do ar" do ícone continua existindo.
+Fechado na 2.20.3: B12, o ícone da bandeja sumia depois da troca do daemon (desde a 2.19.5). O ícone passou a viver solto do daemon e é substituído pelo do código novo; o estado "daemon fora" passa a existir de fato. Prova: `test/tray-vida.test.cjs` (3 passavam e 5 falhavam antes; 8/0 depois).
 
 Fechado na 2.19.1:
 - O daemon de teste com http não se encerrava por ociosidade, e um `npm test` abortado deixava o processo vivo. Os dois órfãos de 08/11 vieram de `test/daemon-http-port.test.cjs`. Agora o daemon com http honra `TOKEN_GUARD_DAEMON_IDLE_MS` explícito, e `test/bootstrap.cjs` o define.

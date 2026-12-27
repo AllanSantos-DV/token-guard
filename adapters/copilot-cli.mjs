@@ -231,3 +231,10 @@ try {
     await session.log(`token-guard ativo (modo: ${cfg.mode})`, { ephemeral: true });
   }
 } catch { /* log é cortesia, não requisito */ }
+
+try {
+  const AU = require("../lib/auto-update.cjs");
+  const notice = AU.userNotice(require("../package.json").version, "copilot");
+  if (notice) await session.log(notice);
+  AU.launchIfDue();
+} catch { /* atualização nunca derruba a sessão */ }

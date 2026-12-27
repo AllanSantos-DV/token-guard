@@ -109,7 +109,9 @@ processo oculto e destacado. Havendo versão nova, roda
 `npx --yes @allansantos-dev/token-guard@<versão> init --target <alvos registrados>`:
 baixa o pacote do npm e executa o instalador dele, com os seus privilégios de usuário.
 Só entram versão semver e alvo conhecido no comando. O resultado é mostrado na sessão
-seguinte. Desligue com `TOKEN_GUARD_AUTO_UPDATE=off` (ou `TOKEN_GUARD_UPDATE_CHECK=off`).
+seguinte. Nos outros harnesses o mesmo processo destacado é disparado pelo servidor MCP ao subir, pelo hook do
+Cursor e pela extensão do Copilot, no máximo 1× por dia e só com um `init` registrado; o veredito não espera por ele.
+Desligue com `TOKEN_GUARD_AUTO_UPDATE=off` (ou `TOKEN_GUARD_UPDATE_CHECK=off`).
 
 Depois de um auto-update bem-sucedido, o token-guard **apaga** do cache do npm o que o `npx` deixou de versões antigas
 dele: as pastas `<cache>/_npx/<hash>` e, em `<cache>/_cacache`, o conteúdo e a linha do índice dos tarballs dessas versões.
