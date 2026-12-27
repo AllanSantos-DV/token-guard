@@ -64,3 +64,12 @@ Sobre `40d8c8a..bd73d15`:
 | teste da linha perigosa sem controle positivo | corrigido |
 | caminho com espaços juntados sugeria um vizinho de nome parecido | corrigido: o evento marca o detalhe alterado |
 | teste do SessionStart esperava até 20 s com rótulo que não dizia isso | corrigido o rótulo |
+
+Sobre `bd73d15..963e8ec`:
+
+| Achado | Destino |
+|---|---|
+| evento gravado antes da atualização não tem a marca e ainda sugeria o vizinho | corrigido: só `altered: false` sugere |
+| `\\` no caminho vira `\` ao colar no bash | corrigido: caminho com barra dobrada não é sugerido |
+
+Esses dois últimos foram validados por teste vermelho e verde, sem nova rodada de revisor.
