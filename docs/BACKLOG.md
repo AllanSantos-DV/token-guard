@@ -7,7 +7,7 @@
 
 ## Aberto
 
-Fechado na 2.20.3: B12, o ícone da bandeja sumia depois da troca do daemon (desde a 2.19.5). O ícone passou a viver solto do daemon e é substituído pelo do código novo; o estado "daemon fora" passa a existir de fato. Prova: `test/tray-vida.test.cjs` (3 passavam e 5 falhavam antes; 8/0 depois).
+Fechado na 2.20.3: B12, o ícone da bandeja sumia depois da troca do daemon (desde a 2.19.5). O ícone passou a viver solto do daemon e é substituído pelo do código novo; o estado "daemon fora" passa a existir de fato. Prova: `test/tray-vida.test.cjs` (3 passavam e 5 falhavam antes; 8/0 depois). Na instalação real, após a troca do daemon há um único ícone, conferido em captura.
 
 Fechado na 2.19.1:
 - O daemon de teste com http não se encerrava por ociosidade, e um `npm test` abortado deixava o processo vivo. Os dois órfãos de 08/11 vieram de `test/daemon-http-port.test.cjs`. Agora o daemon com http honra `TOKEN_GUARD_DAEMON_IDLE_MS` explícito, e `test/bootstrap.cjs` o define.
