@@ -172,7 +172,7 @@ const claudeDeny = { tool_name: 'Read', tool_input: { file_path: BIG }, cwd: TMP
     const onlyLateNotice = /^\{"systemMessage":"token-guard: o daemon ainda estava subindo[^"]*"\}$/.test(ss.stdout);
     check('pré-condição: daemon antigo sem HTTP', before.status === 0, before);
     check('SessionStart sai limpo (exit 0, sem saída para o modelo)', ss.status === 0 && (ss.stdout === '' || onlyLateNotice), { status: ss.status, out: ss.stdout, err: ss.stderr });
-    check('SessionStart deixa o HTTP de pé (reinicia o daemon que não tinha token)',
+    check('a troca iniciada pelo SessionStart deixa o HTTP de pé em até 20 s (reinicia o daemon que não tinha token)',
       after.status === 200 && /"deny"/.test(after.body), after);
     check('SessionStart termina antes do prazo do hook (< 12 s)', took < 12000, took);
 

@@ -109,12 +109,15 @@ function recentBlockLines(blocks) {
 const ALLOWABLE_RULES = ['blindRead', 'noisePath'];
 const REPEATED_BLOCKS = 3;
 
-/** O que bash, PowerShell ou cmd expandem dentro de aspas duplas: a linha sugerida é para colar. */
-const SHELL_UNSAFE = /["$`%!\x00-\x1f]/;
+/**
+ * Caracteres que bash, PowerShell e cmd leem ao pé da letra dentro de aspas duplas: a linha sugerida é para colar.
+ * Lista do que entra, porque o PowerShell também fecha a string com aspas tipográficas.
+ */
+const SHELL_LITERAL = /^[\p{L}\p{M}\p{N} _.\-/\\:()[\]{}+,=@#&'~]+$/u;
 
 /**
  * Arquivos barrados repetidas vezes na leitura e ainda fora da allowlist. Só vira sugestão o detalhe que ainda é um
- * arquivo no disco: comando de shell, caminho cortado ou com espaços juntados pelo registro não liberariam o alvo.
+ * arquivo no disco: comando de shell ou caminho que o registro alterou não liberariam o alvo.
  * @returns {{path:string, rule:string, count:number}[]}
  */
 function allowSuggestions(s, allowlist) {
@@ -123,7 +126,7 @@ function allowSuggestions(s, allowlist) {
   const seen = new Map();
   for (const e of s.recent || []) {
     if (e.kind !== 'deny' || !ALLOWABLE_RULES.includes(e.rule) || !isRead(e.tool)) continue;
-    if (!e.detail || SHELL_UNSAFE.test(e.detail) || isAllowlisted(e.detail, allowlist)) continue;
+    if (e.altered || !SHELL_LITERAL.test(e.detail || '') || isAllowlisted(e.detail, allowlist)) continue;
     if (!fs.existsSync(path.resolve(e.root || '', e.detail))) continue;
     const hit = seen.get(e.detail) || { path: e.detail, rule: e.rule, count: 0 };
     hit.count += 1;

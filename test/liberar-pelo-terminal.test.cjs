@@ -90,9 +90,9 @@ console.log('\n  [sugestão no status]');
   ];
   const hostile = [
     ...[1, 2, 3].map(() => deny('blindRead', 'Read', file('dados/$(echo x).json'))),
-    ...[1, 2, 3].map(() => deny('blindRead', 'Read', `${repo}/dados/meu arquivo.json`)),
+    ...[1, 2, 3].map(() => deny('blindRead', 'Read', file('dados/x\u201d; echo y; \u201cz.json'))),
+    ...[1, 2, 3].map(() => deny('blindRead', 'Read', big)),
   ];
-  file('dados/meu  arquivo.json');
   const home = newHome(JSON.stringify({ allowlist: ['liberado/'] }), events);
   const st = run(home, 'status', home);
   check('o arquivo barrado 3 vezes ganha o comando pronto', st.stdout.includes(`token-guard allow "${big}"`), st.stdout + st.stderr);
@@ -100,7 +100,18 @@ console.log('\n  [sugestão no status]');
   const json = run(home, 'status', home, '--json');
   check('o --json traz as mesmas sugestões', JSON.stringify(JSON.parse(json.stdout).allowSuggestions) === JSON.stringify([{ path: big, rule: 'blindRead', count: 3 }]), json.stdout.slice(-800));
   const unsafe = run(newHome(undefined, hostile), 'status');
-  check('nome com expansão de shell e caminho que o registro alterou não viram comando', !/token-guard allow /.test(unsafe.stdout), unsafe.stdout);
+  check('nome com expansão ou aspas de shell não vira comando, e o arquivo comum da mesma leva vira',
+    unsafe.status === 0 && unsafe.stdout.includes(`token-guard allow "${big}"`) && (unsafe.stdout.match(/token-guard allow /g) || []).length === 1, unsafe.stdout + unsafe.stderr);
+
+  const altered = newHome();
+  const doubled = file('dados/meu  arquivo.json');
+  file('dados/meu arquivo.json');
+  const record = `const EV = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'events.cjs'))});`
+    + `for (let i = 0; i < 3; i++) EV.record({ kind: 'deny', rule: 'blindRead', tool: 'Read', detail: ${JSON.stringify(doubled)} });`;
+  spawnSync(process.execPath, ['-e', record], { windowsHide: true, env: { ...process.env, HOME: altered, USERPROFILE: altered } });
+  const collapsed = run(altered, 'status');
+  check('caminho que o registro alterou não vira comando, mesmo havendo um arquivo com o nome alterado',
+    collapsed.status === 0 && /blindRead/.test(collapsed.stdout) && !/token-guard allow /.test(collapsed.stdout), collapsed.stdout + collapsed.stderr);
   const quiet = run(newHome(undefined, events.slice(3, 5)), 'status');
   check('sem arquivo repetido o status não ganha linha nova', !/liberar\?/.test(quiet.stdout), quiet.stdout);
   fs.rmSync(repo, { recursive: true, force: true });

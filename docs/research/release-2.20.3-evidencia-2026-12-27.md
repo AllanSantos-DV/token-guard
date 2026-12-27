@@ -55,3 +55,12 @@ Sobre `f47542d..40d8c8a`:
 | `allow` sugerido com metacaractere de shell | corrigido |
 | `allow` sugerido que não casa caminho com espaços juntados | corrigido |
 | marca de subida exige pasta de dados gravável | recusado: mesma garantia de antes (marca que não grava não sobe), agora na pasta onde o resto do estado já vive; o SessionStart continua subindo o daemon |
+
+Sobre `40d8c8a..bd73d15`:
+
+| Achado | Destino |
+|---|---|
+| aspas tipográficas passavam pelo filtro e fecham a string no PowerShell | corrigido: só entram caracteres da lista literal |
+| teste da linha perigosa sem controle positivo | corrigido |
+| caminho com espaços juntados sugeria um vizinho de nome parecido | corrigido: o evento marca o detalhe alterado |
+| teste do SessionStart esperava até 20 s com rótulo que não dizia isso | corrigido o rótulo |
