@@ -22,7 +22,7 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 ### Acrescentado
 - **Quem não usa o Claude Code também se atualiza e fica sabendo.** Servidor MCP, hook do Cursor e extensão do Copilot disparam o auto-update (1× por dia, só com `init` registrado); o aviso de versão nova ou atualizada aparece no `token_guard_status`, como aviso do hook no Codex e no log da sessão do Copilot.
 - `token-guard status` marca a cópia instalada que ficou em versão anterior.
-- `token-audit --max-tokens N` sai 1 quando o repositório passa do limite, para gate de CI.
+- `token-audit --max-tokens N` sai 1 quando o repositório, sem build e dependências, passa do limite, para gate de CI.
 
 ### Testes
 - Nova suíte `hook-sem-espera` e `bench/hook-load.cjs` (latência dos cinco hooks em repouso, com 8 sessões e com todos os núcleos ocupados, num HOME isolado).

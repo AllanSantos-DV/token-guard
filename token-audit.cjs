@@ -53,7 +53,7 @@ if (flag('--json')) {
   console.log(AUDIT.renderText(result, cfg, { configSource: cfg._source, cachePath }));
 }
 
-if (MAX_TOKENS !== null && result.derived.totalTokens > MAX_TOKENS) {
-  console.error(`token-audit: ${result.derived.totalTokens} tokens passam do limite de ${MAX_TOKENS}.`);
+if (MAX_TOKENS !== null && result.derived.cleanTokens > MAX_TOKENS) {
+  console.error(`token-audit: ${result.derived.cleanTokens} tokens (sem build e dependências) passam do limite de ${MAX_TOKENS}.`);
   process.exitCode = 1;
 }

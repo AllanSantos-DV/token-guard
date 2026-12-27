@@ -66,6 +66,9 @@ const audit = (...args) => spawnSync(process.execPath, [path.join(ROOT, 'token-a
 const over = audit('--max-tokens', '10');
 check('acima do limite sai 1 e diz por quê', over.status === 1 && /passam do limite de 10/.test(over.stderr), over.stderr);
 check('dentro do limite sai 0', audit('--max-tokens', '100000').status === 0);
+fs.mkdirSync(path.join(repo, 'node_modules'));
+fs.writeFileSync(path.join(repo, 'node_modules', 'dep.js'), 'x'.repeat(800000));
+check('dependência não conta para o limite', audit('--max-tokens', '100000').status === 0);
 check('limite inválido sai 2', audit('--max-tokens', 'muito').status === 2);
 fs.rmSync(repo, { recursive: true, force: true });
 

@@ -271,7 +271,7 @@ function help() {
                           --md          relatório em markdown
                           --json        dados crus
                           --top N       quantos itens nos rankings
-                          --max-tokens N  sai 1 quando o repositório passa de N tokens (gate de CI)
+                          --max-tokens N  sai 1 quando o repositório, sem build e dependências, passa de N tokens (gate de CI)
                           --no-cache    não grava o cache de calibração
 
     status [caminho] [--json]  Mostra a configuração ativa (--json: o mesmo, para script).
