@@ -5,7 +5,7 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
-## [2.20.3] - 2026-12-24
+## [2.20.3] - 2026-12-27
 
 ### Corrigido
 - **Os hooks do Claude Code não esperam mais o daemon.** Com o daemon fora do ar, `PreToolUse`, `PostToolUse` e `UserPromptSubmit` decidem em processo na hora e o daemon sobe destacado para a próxima chamada, uma vez só entre sessões simultâneas. Daemon lento (conectou e não respondeu) não é dado como fora do ar: o hook decide local sem subir outro. Medido em repouso, com daemon de pé: `PreToolUse` p50 de 1691 para 341 ms, `PostToolUse` de 1653 para 257 ms, `SessionStart` de 985 para 188 ms (Windows 11, 16 núcleos lógicos, 16 GB; 8 execuções por cenário, máquina carregada).

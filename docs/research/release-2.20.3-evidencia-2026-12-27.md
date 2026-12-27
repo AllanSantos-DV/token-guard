@@ -73,3 +73,23 @@ Sobre `bd73d15..963e8ec`:
 | `\\` no caminho vira `\` ao colar no bash | corrigido: caminho com barra dobrada não é sugerido |
 
 Esses dois últimos foram validados por teste vermelho e verde, sem nova rodada de revisor.
+
+## Lente irmã
+
+Três candidatos, todos aditivos e construídos: receita de CI para `--max-tokens`, `rule` e `allow` no terminal e a
+sugestão de `allow` no `status`. Nenhum substitutivo.
+
+## Duplicatas
+
+`project_manage action=duplicates`: 0 grupos exatos, 0 quase exatos, pares semânticos a partir de 0,90. Nenhum dos
+listados envolve `bench/hook-load.cjs`, `lib/daemon-proto.cjs` ou `lib/swap-daemon.cjs`.
+
+| Par | Destino |
+|---|---|
+| `ensureHttpToken` × `ensureToken` | unificado em `daemon-http.cjs::ensureToken` |
+| `renameRetrying` × `renameOverReaders` | unificado: o instalador usa a mesma função com prazo maior |
+| `--version` × `printUpdateNotice` | unificado em `availableUpdate` |
+| `grepCapped` × `grepFilesFirst` | padrão de busca em uma constante |
+| os dois `probeHealth` | mantidos: um devolve pid e versão, o outro o estado para o `status` |
+
+Os demais pares ficam abaixo de 0,95, faixa em que a ferramenta mede 7 acionáveis em 20, e não foram alterados.

@@ -3,15 +3,7 @@
 ## Estado
 
 - `develop` na versão 2.20.3; `main` na 2.20.2. Sem merge, tag nem publicação.
-- Instalado nesta máquina (claude e codex): o código de runtime do tip `9a77f48`. O que vier depois é documentação.
-- Backup do runtime anterior (`0582d45`): `~/.token-guard/backup-runtime-2.20.3-0582d45-pre`.
-
-## Verificado no real
-
-- `npm test`: 2631 passaram, 0 falharam; 137 ok, 0 falhas.
-- Sessão nova do Claude Code: `Read` sem faixa de 135 KB negado por `blindRead`, arquivo pequeno liberado. Hook do Codex chamado no daemon real: negou e disparou o auto-update.
-- Ícone da bandeja presente depois da troca do daemon, conferido em captura.
-- `hook-audit`: zero sem dono e zero com porta literal. O hook `mcp_tool` do Codex tem o dono inferido pelo servidor MCP.
+- Evidências da publicação: [release-2.20.3-evidencia](release-2.20.3-evidencia-2026-12-27.md).
 
 ## Em aberto
 

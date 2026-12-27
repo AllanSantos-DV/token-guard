@@ -176,22 +176,10 @@ function readJson(file) {
 }
 
 /**
- * Renomeia com nova tentativa por até 5 s: no Windows um leitor concorrente (sessão aberta lendo o
- * settings.json ou o config.toml, antivírus) faz o rename falhar com EPERM/EBUSY.
- * @param {string} from
- * @param {string} to
+ * No Windows um leitor concorrente (sessão aberta lendo o settings.json ou o config.toml,
+ * antivírus) segura o arquivo do usuário por mais tempo que o do daemon: até 5 s de tentativas.
  */
-function renameRetrying(from, to) {
-  for (let attempt = 0; ; attempt++) {
-    try { fs.renameSync(from, to); return; } catch (err) {
-      if (attempt >= 100 || !err || (err.code !== 'EPERM' && err.code !== 'EBUSY' && err.code !== 'EACCES')) {
-        try { fs.rmSync(from, { force: true }); } catch { /* resto */ }
-        throw err;
-      }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-    }
-  }
-}
+const USER_FILE_RENAME = { tries: 101, pauseMs: 50 };
 
 function writeJson(file, obj, base, label) {
   ensureDir(path.dirname(file));
@@ -201,7 +189,7 @@ function writeJson(file, obj, base, label) {
     // o settings.json/hooks.json do usuário. temp + rename é indivisível.
     const tmp = file + '.tg-tmp-' + process.pid;
     fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', 'utf8');
-    renameRetrying(tmp, file);
+    DH.renameOverReaders(tmp, file, USER_FILE_RENAME);
   }
   log(existed ? 'merge' : 'create', label || rel(base, file));
 }
@@ -344,10 +332,8 @@ function ensureHttpToken() {
   const file = DH.httpTokenPath();
   const existing = DH.readToken();
   if (existing) return existing;
-  const token = require('crypto').randomBytes(32).toString('hex');
-  if (DRY) { log('create', `[dry-run] ${rel(HOME, file)}  (token do hook http)`); return token; }
-  ensureDir(path.dirname(file));
-  fs.writeFileSync(file, token + '\n', { encoding: 'utf8', mode: 0o600 });
+  if (DRY) { log('create', `[dry-run] ${rel(HOME, file)}  (token do hook http)`); return '<token>'; }
+  const { token } = DH.ensureToken();
   log('create', `${rel(HOME, file)}  (token do hook http, só o dono lê)`);
   return token;
 }
@@ -911,7 +897,7 @@ function upsertTomlTable(file, table, bodyLines, base, label) {
   if (!DRY) {
     const tmp = file + '.tg-tmp-' + process.pid;
     fs.writeFileSync(tmp, next, 'utf8');
-    renameRetrying(tmp, file);
+    DH.renameOverReaders(tmp, file, USER_FILE_RENAME);
   }
   log(prev ? 'merge' : 'create', label);
 }

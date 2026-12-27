@@ -95,15 +95,15 @@ async function writeJsonAtomicAsync(file, obj) {
  * lendo o destino, e o daemon e os clientes leem o endpoint a cada 100 ms: sem repetir, o registro
  * da porta (ou do motivo de o HTTP não ter subido) se perde. Esgotadas as tentativas, lança.
  */
-function renameOverReaders(from, to) {
+function renameOverReaders(from, to, { tries = RENAME_TRIES, pauseMs = 5 } = {}) {
   const pause = new Int32Array(new SharedArrayBuffer(4));
   for (let i = 1; ; i++) {
     try { fs.renameSync(from, to); return; } catch (err) {
-      if (!RENAME_RETRYABLE.has(err.code) || i >= RENAME_TRIES) {
+      if (!RENAME_RETRYABLE.has(err.code) || i >= tries) {
         try { fs.unlinkSync(from); } catch { /* temporário já sumiu */ }
         throw err;
       }
-      Atomics.wait(pause, 0, 0, 5);
+      Atomics.wait(pause, 0, 0, pauseMs);
     }
   }
 }
@@ -231,6 +231,17 @@ function readToken() {
     const t = fs.readFileSync(httpTokenPath(), 'utf8').trim();
     return t || null;
   } catch { return null; }
+}
+
+/** Cria o token do dono se ainda não existe, legível só por ele. @returns {{token:string, created:boolean}} */
+function ensureToken() {
+  const existing = readToken();
+  if (existing) return { token: existing, created: false };
+  const token = require('crypto').randomBytes(32).toString('hex');
+  const file = httpTokenPath();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, token + '\n', { encoding: 'utf8', mode: 0o600 });
+  return { token, created: true };
 }
 
 function sameToken(a, b) {
@@ -365,7 +376,7 @@ function probeHealth(port, token, timeoutMs = 500) {
 }
 
 module.exports = {
-  probeHealth, createHttpServer, httpPort, httpTokenPath, readToken, sameToken,
+  probeHealth, createHttpServer, httpPort, httpTokenPath, readToken, ensureToken, renameOverReaders, sameToken,
   fixedPort, candidatePorts, hookUrl, listenFirstFree,
   answer, answerMcp, mcpUrl, codexConfigPath, syncCodexConfig, endpointPath, readEndpoint, readEndpointRecord, removeEndpointIfOwned, writeJsonAtomic, writeJsonAtomicAsync, claudeSettingsPath, syncClaudeSettings, HEALTH,
 };

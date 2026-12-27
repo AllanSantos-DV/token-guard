@@ -48,15 +48,20 @@ function updateCacheFile() {
   return path.join(require('os').homedir(), '.token-guard', 'update-check.json');
 }
 
-async function printUpdateNotice(prefix) {
+/** Versão nova publicada, com o comando de atualização; null sem novidade ou sem resposta. */
+async function availableUpdate() {
   try {
     const UC = require('./lib/update-check.cjs');
     const localVersion = require('./package.json').version;
     const r = await UC.checkForUpdate({ localVersion, cacheFile: updateCacheFile() });
-    if (r.checked && r.updateAvailable) {
-      console.log(`${prefix}v${r.latestVersion} disponível (você está na v${r.localVersion}) — atualize: ${require('./lib/auto-update.cjs').manualCommand(r.latestVersion, 'all')} — novidades: ${UC.SITE_URL}`);
-    }
-  } catch { /* aviso de update é best-effort, nunca pode quebrar status/--version */ }
+    if (!r.checked || !r.updateAvailable) return null;
+    return { ...r, command: require('./lib/auto-update.cjs').manualCommand(r.latestVersion, 'all'), site: UC.SITE_URL };
+  } catch { return null; /* aviso de update é best-effort, nunca pode quebrar status/--version */ }
+}
+
+async function printUpdateNotice(prefix) {
+  const u = await availableUpdate();
+  if (u) console.log(`${prefix}v${u.latestVersion} disponível (você está na v${u.localVersion}) — atualize: ${u.command} — novidades: ${u.site}`);
 }
 
 const approxTokens = (n) => (n >= 1e6 ? `~${(n / 1e6).toFixed(1).replace('.', ',')}M` : n >= 1e3 ? `~${Math.round(n / 1e3)}k` : String(n));
@@ -427,17 +432,8 @@ if (cmd === 'status') {
 } else if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
   const localVersion = require('./package.json').version;
   (async () => {
-    try {
-      const UC = require('./lib/update-check.cjs');
-      const r = await UC.checkForUpdate({ localVersion, cacheFile: updateCacheFile() });
-      if (r.checked && r.updateAvailable) {
-        console.log(`${localVersion} (nova versão disponível: ${r.latestVersion} — atualize: ${require('./lib/auto-update.cjs').manualCommand(r.latestVersion, 'all')} — novidades: ${UC.SITE_URL})`);
-      } else {
-        console.log(localVersion);
-      }
-    } catch {
-      console.log(localVersion);
-    }
+    const u = await availableUpdate();
+    console.log(u ? `${localVersion} (nova versão disponível: ${u.latestVersion} — atualize: ${u.command} — novidades: ${u.site})` : localVersion);
     process.exit(0);
   })();
 } else {
