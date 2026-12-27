@@ -130,7 +130,8 @@ const TOOLS = [
 // Codex: o hook `mcp_tool` chama esta ferramenta no servidor que já está de
 // pé na sessão (sem processo por chamada) e lê a resposta no MESMO contrato
 // do hook de comando. Mesma decide() de todos os harnesses — só a ponte muda.
-let noticeShown = false;
+const NOTICE_EVERY_MS = 24 * 60 * 60 * 1000;
+let shown = { notice: null, at: 0 };
 TOOLS.push({
   name: 'token_guard_hook',
   description:
@@ -153,11 +154,13 @@ TOOLS.push({
     checked += 1;
     if (verdict) byRule[verdict.rule] = (byRule[verdict.rule] || 0) + 1;
     const out = H.preEnvelope(verdict) || {};
-    if (!noticeShown) {
-      noticeShown = true;
-      // O Codex mostra `systemMessage` como aviso ao usuário: é onde ele fica sabendo da versão nova.
-      const notice = AU.userNotice(SERVER.version, 'codex');
-      if (notice) out.systemMessage = notice;
+    // O Codex usa o MCP do daemon, que não passa por start(): o auto-update dele parte daqui.
+    AU.launchIfDue();
+    // O Codex mostra `systemMessage` como aviso ao usuário. O daemon vive dias, então repete 1× por dia.
+    const notice = AU.userNotice(SERVER.version, 'codex');
+    if (notice && (notice !== shown.notice || Date.now() - shown.at > NOTICE_EVERY_MS)) {
+      shown = { notice, at: Date.now() };
+      out.systemMessage = notice;
     }
     return { text: JSON.stringify(out), structured: out };
   },

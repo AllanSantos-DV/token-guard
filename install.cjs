@@ -1192,14 +1192,8 @@ if (!DRY && targets.some((t) => t !== 'repo')) {
   require('./lib/auto-update.cjs').recordInstall({
     targets, httpHooks: HTTP_HOOKS, version: require('./package.json').version,
   });
-  // Só o SessionStart do Claude Code dispara o auto-update.
-  if (targets.includes('claude')) {
-    notes.push('update   · auto-update ligado: a cada início de sessão do Claude Code (nos outros, 1× por dia), versão nova é instalada ' +
-      'nestes mesmos alvos (desliga com TOKEN_GUARD_AUTO_UPDATE=off).');
-  } else {
-    notes.push('update   · sem auto-update nestes alvos: para atualizar, rode ' +
-      require('./lib/auto-update.cjs').manualCommand('latest', 'all'));
-  }
+  notes.push('update   · auto-update ligado: versão nova é instalada nestes mesmos alvos, conferida a cada início de ' +
+    'sessão do Claude Code e, nos outros harnesses, 1× por dia (desliga com TOKEN_GUARD_AUTO_UPDATE=off).');
 }
 
 /**

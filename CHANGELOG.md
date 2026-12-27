@@ -15,12 +15,13 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - **Cursor:** o hook não espera o daemon subir e sai assim que responde.
 - **O ícone da bandeja não some mais quando o daemon é trocado ou sai.** Ele passa a viver solto do daemon: numa atualização o ícone é substituído pelo da versão nova, com o daemon fora fica cinza e religa no clique, e o `uninstall` o fecha.
 - Com a máquina sem CPU, o hook não desiste mais do payload antes de lê-lo (a chamada passava sem guard).
+- Um caminho com trecho parecido com flag (`relatorios-l2025`, `v-L3`, `x-include`) não desliga mais o bloqueio de leitura e listagem pelo shell.
 - O instalador repete o `rename` do `settings.json` e do `config.toml` do Codex por até 5 s quando outro processo os está lendo (EPERM/EBUSY no Windows).
 - Os hooks e o `status` não carregam mais o servidor do daemon só para ler constantes de protocolo (`lib/daemon-proto.cjs`).
 - Nos primeiros instantes depois que o daemon sobe, a memória de releitura pode estar dividida entre o caminho local e o daemon: faltam alguns stubs de releitura, nunca há bloqueio indevido. O início de sessão sobe o daemon antes da primeira ferramenta.
 
 ### Acrescentado
-- **Quem não usa o Claude Code também se atualiza e fica sabendo.** Servidor MCP, hook do Cursor e extensão do Copilot disparam o auto-update (1× por dia, só com `init` registrado); o aviso de versão nova ou atualizada aparece no `token_guard_status`, como aviso do hook no Codex e no log da sessão do Copilot.
+- **Quem não usa o Claude Code também se atualiza e fica sabendo.** Servidor MCP, hook do Codex, hook do Cursor e extensão do Copilot disparam o auto-update (1× por dia, só com `init` registrado); o aviso de versão nova ou atualizada aparece no `token_guard_status`, como aviso do hook no Codex e no log da sessão do Copilot.
 - `token-guard status` marca a cópia instalada que ficou em versão anterior.
 - `token-audit --max-tokens N` sai 1 quando o repositório, sem build e dependências, passa do limite, para gate de CI.
 

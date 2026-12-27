@@ -16,7 +16,12 @@ require('./bootstrap.cjs');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const cp = require('child_process');
+const { EventEmitter } = require('events');
+const { spawnSync } = cp;
+// Trocado antes dos requires, que guardam a referência: o caminho do daemon do Codex não recebe seam.
+const spawned = [];
+cp.spawn = (cmd, args) => { spawned.push({ cmd, args }); return { on() {}, unref() {} }; };
 const AU = require('../lib/auto-update.cjs');
 const MCP = require('../adapters/mcp-server.cjs');
 
@@ -31,7 +36,9 @@ function check(label, ok, detail) {
 }
 
 const calls = [];
-const spawnFn = (cmd, args, opts) => { calls.push({ cmd, args, opts }); return { unref() {} }; };
+const spawnFn = (cmd, args, opts) => { calls.push({ cmd, args, opts }); return { on() {}, unref() {} }; };
+const hook = () => call('token_guard_hook', { tool_name: 'Read', tool_input: {}, cwd: os.tmpdir() }).structuredContent;
+const mark = path.join(DIR, 'auto-update.launch');
 const node = { execPath: 'node', spawnFn };
 const call = (name, args) => MCP.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }).result;
 
@@ -40,18 +47,50 @@ delete process.env.TOKEN_GUARD_UPDATE_CHECK;
 
 check('sem registro de instalação não dispara', AU.launchIfDue(node) === false && !calls.length);
 fs.writeFileSync(AU.installStatePath(), JSON.stringify({ targets: ['codex'] }));
-check('host que embute o Node não é lançado', AU.launchIfDue({ execPath: '/x/copilot', spawnFn }) === false && !calls.length);
+check('host que embute o Node: usa o node do PATH, nunca o próprio host', AU.launchIfDue({ execPath: '/x/copilot', spawnFn }) === true
+  && calls[0]?.cmd === 'node', calls);
+fs.rmSync(mark, { force: true });
+calls.length = 0;
 check('com registro dispara, oculto e solto', AU.launchIfDue(node) === true && calls.length === 1
   && calls[0].opts.windowsHide === true && calls[0].opts.detached === true, calls);
 check('no mesmo dia não dispara de novo', AU.launchIfDue(node) === false && calls.length === 1);
 check('no dia seguinte dispara', AU.launchIfDue({ ...node, now: Date.now() + 25 * 60 * 60 * 1000 }) === true && calls.length === 2);
 
+fs.rmSync(mark, { force: true });
+const child = new EventEmitter();
+child.unref = () => {};
+AU.launchIfDue({ execPath: 'node', spawnFn: () => child });
+let thrown = null;
+try { child.emit('error', new Error('EPERM')); } catch (e) { thrown = e.message; }
+check('falha assíncrona ao lançar não derruba quem chamou', thrown === null, thrown);
+
+fs.rmSync(mark, { force: true });
+spawned.length = 0;
+const before = hook();
+check('o hook do Codex, atendido pelo daemon, dispara o auto-update', spawned.length === 1 && /auto-update\.cjs$/.test(spawned[0].args[0]), spawned);
+
 fs.writeFileSync(path.join(DIR, 'update-check.json'), JSON.stringify({ checkedAt: Date.now(), latestVersion: '99.0.0' }));
 const status = call('token_guard_status', {}).content[0].text;
 check('token_guard_status avisa a versão nova', /99\.0\.0 disponível/.test(status), status.slice(-300));
-const first = call('token_guard_hook', { tool_name: 'Read', tool_input: {}, cwd: os.tmpdir() }).structuredContent;
-const second = call('token_guard_hook', { tool_name: 'Read', tool_input: {}, cwd: os.tmpdir() }).structuredContent;
-check('o hook do Codex leva o aviso ao usuário uma vez', /99\.0\.0/.test(first.systemMessage || '') && !second.systemMessage, { first, second });
+const first = hook();
+const second = hook();
+check('versão que aparece depois da primeira chamada ainda é avisada no Codex, uma vez no dia',
+  !before.systemMessage && /99\.0\.0/.test(first.systemMessage || '') && !second.systemMessage, { before, first, second });
+
+const preload = path.join(os.homedir(), 'preload.cjs');
+const spawnLog = path.join(os.homedir(), 'spawn.log');
+fs.writeFileSync(preload, "const cp = require('child_process'); cp.spawn = (c, a) => { require('fs').appendFileSync(process.env.TG_SPAWN_LOG, a.join(' ') + '\\n'); return { on() {}, unref() {} }; };");
+const launchedBy = (adapter, input) => {
+  fs.rmSync(mark, { force: true });
+  fs.rmSync(spawnLog, { force: true });
+  spawnSync(process.execPath, ['-r', preload, path.join(ROOT, 'adapters', adapter)], { input, encoding: 'utf8', windowsHide: true, env: { ...process.env, TG_SPAWN_LOG: spawnLog } });
+  return fs.existsSync(spawnLog) && /auto-update\.cjs/.test(fs.readFileSync(spawnLog, 'utf8'));
+};
+check('o servidor MCP por stdio dispara ao subir', launchedBy('mcp-server.cjs', ''));
+check('o hook do Cursor dispara', launchedBy('cursor-hook.cjs', '{}'));
+
+const loaded = spawnSync(process.execPath, ['-e', "require('./lib/auto-update.cjs'); process.stdout.write(String(Object.keys(require.cache).some((k) => /daemon-http/.test(k))))"], { cwd: ROOT, encoding: 'utf8', windowsHide: true }).stdout;
+check('carregar o auto-update não carrega o daemon http', loaded === 'false', loaded);
 
 const copy = path.join(os.homedir(), '.cursor', 'token-guard');
 fs.mkdirSync(copy, { recursive: true });

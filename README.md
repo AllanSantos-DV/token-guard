@@ -270,11 +270,13 @@ versão nova, roda `npx @allansantos-dev/token-guard@<nova> init --target <os me
 runtime, hooks e MCP saem atualizados juntos. A comparação parte da cópia mais antiga entre
 as dos alvos instalados (não só da que roda o processo), então nenhum alvo fica para trás. O resultado aparece na tela no início da
 sessão seguinte — sucesso ou falha, com o log em `~/.token-guard/auto-update.log` e o
-comando para rodar à mão. Quem não usa o Claude Code também se atualiza: o servidor MCP (Codex e clientes MCP),
-o hook do Cursor e a extensão do Copilot disparam o mesmo processo no máximo 1× por dia, e o aviso chega pelo
-`token_guard_status`, pelo aviso do hook no Codex e pelo log da sessão no Copilot. Falha não é repetida na mesma versão antes de 24 h. Depois de uma
-atualização bem-sucedida, o token-guard apaga do cache do npm (`_npx/` e os tarballs em `_cacache/`) o que sobrou das versões antigas dele.
-Desligue com `TOKEN_GUARD_AUTO_UPDATE=off`.
+comando para rodar à mão. Quem não usa o Claude Code também se atualiza: o servidor MCP dos clientes,
+o hook do Codex (atendido pelo daemon), o hook do Cursor e a extensão do Copilot disparam o mesmo processo no
+máximo 1× por dia, e o aviso chega pelo `token_guard_status`, pelo aviso do hook no Codex e pelo log da sessão
+no Copilot. Falha não é repetida na mesma versão antes de 24 h. Depois de uma atualização bem-sucedida, o
+token-guard apaga do cache do npm (`_npx/` e os tarballs em `_cacache/`) o que sobrou das versões antigas dele.
+`TOKEN_GUARD_AUTO_UPDATE=off` desliga a instalação (a checagem segue, para o aviso);
+`TOKEN_GUARD_UPDATE_CHECK=off` desliga as duas.
 
 Desde a 2.8.1, todo início de sessão também mostra na tela (`systemMessage`) quando há versão
 nova no npm — pelo cache da checagem, sem rede no hook. Com o auto-update desligado, o processo

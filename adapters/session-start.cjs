@@ -158,7 +158,7 @@ function launchAutoUpdate() {
   try {
     spawn(process.execPath, [path.join(__dirname, '..', 'lib', 'auto-update.cjs')], {
       detached: true, stdio: 'ignore', windowsHide: true,
-    }).unref();
+    }).on('error', () => {}).unref();
   } catch { /* o próximo início de sessão tenta de novo */ }
 }
 

@@ -97,8 +97,8 @@ nova (`lib/update-check.cjs`). O que isso significa, explicitamente:
   sem identificador, sem contagem de uso. O registry vê o que vê de qualquer `npm view`:
   um IP e um user-agent.
 - **Só nesses dois comandos e no auto-update** (abaixo). O caminho quente (hooks, plugin in-process, daemon, MCP)
-  nunca abre conexão de saída — o único listener TCP é o do hook http, em loopback.
-  Um veredito jamais depende de estar on-line.
+  não abre conexão de saída: ele no máximo dispara o processo destacado do auto-update, sem esperar por ele.
+  O único listener TCP é o do hook http, em loopback. Um veredito jamais depende de estar on-line.
 - **No máximo 1× por 24 h**, por causa do cache em `~/.token-guard/update-check.json`.
 - **Desligável:** `TOKEN_GUARD_UPDATE_CHECK=off`. Falha de rede é silenciosa
   (best-effort): o comando segue normalmente.
@@ -110,8 +110,9 @@ processo oculto e destacado. Havendo versão nova, roda
 baixa o pacote do npm e executa o instalador dele, com os seus privilégios de usuário.
 Só entram versão semver e alvo conhecido no comando. O resultado é mostrado na sessão
 seguinte. Nos outros harnesses o mesmo processo destacado é disparado pelo servidor MCP ao subir, pelo hook do
-Cursor e pela extensão do Copilot, no máximo 1× por dia e só com um `init` registrado; o veredito não espera por ele.
-Desligue com `TOKEN_GUARD_AUTO_UPDATE=off` (ou `TOKEN_GUARD_UPDATE_CHECK=off`).
+Codex (atendido pelo daemon), pelo hook do Cursor e pela extensão do Copilot, no máximo 1× por dia e só com um
+`init` registrado. `TOKEN_GUARD_AUTO_UPDATE=off` desliga a instalação, e a checagem segue para o aviso de versão
+nova; `TOKEN_GUARD_UPDATE_CHECK=off` desliga as duas.
 
 Depois de um auto-update bem-sucedido, o token-guard **apaga** do cache do npm o que o `npx` deixou de versões antigas
 dele: as pastas `<cache>/_npx/<hash>` e, em `<cache>/_cacache`, o conteúdo e a linha do índice dos tarballs dessas versões.
