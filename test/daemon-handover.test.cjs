@@ -86,6 +86,10 @@ async function waitDead(pid, ms = 10000) {
   return !alive(pid);
 }
 
+// O prazo do hook http: criar o processo sucessor segura o laço do daemon por até ~1,5 s no Windows, o que atrasa
+// o pedido sem perdê-lo. Porta fechada continua falhando na hora (recusa ou reset).
+const HOOK_TIMEOUT_MS = 10000;
+
 /** Sondagens de fora, uma após a outra, enquanto `work` roda: quantas falharam e quantas responderam. */
 async function probeDuring(work, port) {
   const token = DH.readToken();
@@ -95,7 +99,7 @@ async function probeDuring(work, port) {
   const pids = new Set();
   const poller = (async () => {
     while (!stop) {
-      const h = await DH.probeHealth(port, token, 500);
+      const h = await DH.probeHealth(port, token, HOOK_TIMEOUT_MS);
       if (h) { ok++; pids.add(h.pid); } else failed++;
       await sleep(3);
     }

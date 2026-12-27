@@ -110,3 +110,19 @@ porque um troca o daemon e o outro mede os hooks.
 | os dois `probeHealth` | mantidos: um devolve pid e versão, o outro o estado para o `status` |
 
 Os demais pares ficam abaixo de 0,95, faixa em que a ferramenta mede 7 acionáveis em 20, e não foram alterados.
+
+## Troca do daemon: sondagem lenta não é pedido perdido
+
+`daemon-handover` falhou uma vez na suíte com 2 sondagens de 142 sem resposta em 500 ms. Em 60 execuções do teste,
+uma por vez, com a sondagem instrumentada e as chamadas síncronas dos daemons cronometradas:
+
+| Medida | Resultado |
+|---|---|
+| sondagens lentas respondidas depois | todas; a maior levou 1694 ms |
+| sondagens perdidas por prazo (teto de 10 s) | 0 |
+| reset de conexão | 1, no encerramento da fase `handover:false`, fora da troca |
+| `spawn` do sucessor no daemon antigo | de 151 a 1456 ms (o `CreateProcess` roda no laço de eventos) |
+| leitura de arquivo de poucos bytes | até 563 ms; o próprio processo do teste também para por centenas de ms |
+
+O token é lido na subida do daemon, não a cada pedido. O prazo da sondagem do teste passou a ser o do hook http
+(10 s). Controle: sem a troca (`handover:false`), 50 sondagens falham e o teste fica vermelho.
