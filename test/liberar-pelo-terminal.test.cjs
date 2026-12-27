@@ -73,7 +73,7 @@ console.log('\n  [rule e allow]');
 console.log('\n  [sugestão no status]');
 {
   const t = Date.now();
-  const deny = (rule, tool, detail) => ({ t, kind: 'deny', rule, target: 'claude', tool, detail, tokens: null });
+  const deny = (rule, tool, detail) => ({ t, kind: 'deny', rule, target: 'claude', tool, detail, altered: false, tokens: null });
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-allow-repo-')).replace(/\\/g, '/');
   const file = (rel) => {
     fs.mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
@@ -112,6 +112,15 @@ console.log('\n  [sugestão no status]');
   const collapsed = run(altered, 'status');
   check('caminho que o registro alterou não vira comando, mesmo havendo um arquivo com o nome alterado',
     collapsed.status === 0 && /blindRead/.test(collapsed.stdout) && !/token-guard allow /.test(collapsed.stdout), collapsed.stdout + collapsed.stderr);
+  const doubledSlash = `${repo}${String.fromCharCode(92, 92)}dados/grande.json`;
+  const unmarked = [1, 2, 3].map(() => ({ ...deny('blindRead', 'Read', big), altered: undefined }));
+  for (const [label, list] of [
+    ['barra invertida dobrada, que o bash reduz a uma', [1, 2, 3].map(() => deny('blindRead', 'Read', doubledSlash))],
+    ['evento sem a marca, que pode ter o caminho alterado', unmarked],
+  ]) {
+    const r = run(newHome(undefined, list), 'status');
+    check(`${label}: não vira comando`, r.status === 0 && /blindRead/.test(r.stdout) && !/token-guard allow /.test(r.stdout), r.stdout + r.stderr);
+  }
   const quiet = run(newHome(undefined, events.slice(3, 5)), 'status');
   check('sem arquivo repetido o status não ganha linha nova', !/liberar\?/.test(quiet.stdout), quiet.stdout);
   fs.rmSync(repo, { recursive: true, force: true });

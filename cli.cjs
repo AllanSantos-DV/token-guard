@@ -126,7 +126,8 @@ function allowSuggestions(s, allowlist) {
   const seen = new Map();
   for (const e of s.recent || []) {
     if (e.kind !== 'deny' || !ALLOWABLE_RULES.includes(e.rule) || !isRead(e.tool)) continue;
-    if (e.altered || !SHELL_LITERAL.test(e.detail || '') || isAllowlisted(e.detail, allowlist)) continue;
+    // Sem a marca não se sabe se o registro alterou o caminho; `\\` vira `\` ao colar no bash.
+    if (e.altered !== false || !SHELL_LITERAL.test(e.detail) || e.detail.includes('\\\\') || isAllowlisted(e.detail, allowlist)) continue;
     if (!fs.existsSync(path.resolve(e.root || '', e.detail))) continue;
     const hit = seen.get(e.detail) || { path: e.detail, rule: e.rule, count: 0 };
     hit.count += 1;
