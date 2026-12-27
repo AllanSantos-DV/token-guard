@@ -21,7 +21,7 @@
 const path = require('path');
 const { spawn } = require('child_process');
 const P = require('../lib/payload.cjs');
-const { tryDaemon, swapDaemon, connectOnce } = require('../lib/daemon-client.cjs');
+const { tryDaemon, connectOnce } = require('../lib/daemon-client.cjs');
 const { inspectCodex, registeredPorts } = require('../lib/daemon-status.cjs');
 const { checkHandshake, daemonIsNewer } = require('../lib/daemon-lifecycle.cjs');
 const AU = require('../lib/auto-update.cjs');
@@ -39,36 +39,38 @@ async function httpListening(port, token) {
   return Boolean(await DH.probeHealth(port, token));
 }
 
-const HOOK_LIMIT_MS = 15000;
-/** Pior caso da troca: espera o antigo sair (até 8 s) e o novo subir. */
-const SWAP_NEEDS_MS = 10000;
-let swapActive = false;
-
-const hasTimeForSwap = () => HOOK_LIMIT_MS - process.uptime() * 1000 >= SWAP_NEEDS_MS;
+const SWAP_SCRIPT = path.join(__dirname, '..', 'lib', 'swap-daemon.cjs');
 
 /**
- * Troca o daemon só se sobra prazo do hook para terminá-la: cortar no meio deixa o antigo fora e o novo sem subir.
- * @param {Function} swap
- * @param {Function} [hasTime] só para teste
+ * Roda a troca em processo destacado. Ela pode levar mais que o prazo do hook e não pode ser cortada no meio
+ * (o antigo já fora e o novo sem subir): se o hook sair antes, a troca segue sozinha.
+ * @param {string} [script] só para teste
  * @returns {Promise<{ok: boolean, error?: string}>}
  */
-async function runSwap(swap, hasTime = hasTimeForSwap) {
-  if (!hasTime()) {
-    return { ok: false, error: 'sem prazo neste hook para a troca; fica para o próximo início de sessão' };
-  }
-  swapActive = true;
-  try { return await swap(); } finally { swapActive = false; }
+function detachedSwap(script = SWAP_SCRIPT) {
+  return new Promise((resolve) => {
+    let out = '';
+    let child;
+    try {
+      child = spawn(process.execPath, [script], { detached: true, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    } catch (err) { resolve({ ok: false, error: err.message }); return; }
+    child.stdout.on('data', (c) => { out += c; });
+    child.on('error', (err) => resolve({ ok: false, error: err.message }));
+    child.on('close', () => {
+      try { resolve(JSON.parse(out)); } catch { resolve({ ok: false, error: 'a troca do daemon terminou sem resultado' }); }
+    });
+    child.unref();
+  });
 }
 
 /**
  * Garante daemon atual (e HTTP de pé, se há token). Devolve o problema, ou null. Daemon antigo que o
  * `shutdown` do cliente não tira do ar (anterior à 2.5.0, sem handshake) é trocado por swapDaemon, que
  * prova o pid pelo próprio daemon e o encerra.
- * @param {{swap?: Function, hasTime?: Function}} [seams] só para teste
+ * @param {{swap?: Function}} [seams] só para teste
  */
 async function ensureDaemon(seams) {
-  const swap = (seams && seams.swap) || swapDaemon;
-  const hasTime = (seams && seams.hasTime) || hasTimeForSwap;
+  const swap = (seams && seams.swap) || detachedSwap;
   const expected = { protocolVersion: PROTOCOL_VERSION, packageVersion: PACKAGE_VERSION };
   const token = DH.readToken();
 
@@ -80,7 +82,7 @@ async function ensureDaemon(seams) {
     const current = checkHandshake(r.handshake, expected).ok || daemonIsNewer(r.handshake, expected);
     if (!current && i >= 1) {
       // Segunda volta e o daemon velho segue: o tryDaemon não o aposentou.
-      const swapped = await runSwap(swap, hasTime);
+      const swapped = await swap();
       if (!swapped.ok) return `o daemon antigo não pôde ser trocado: ${swapped.error}`;
       continue;
     }
@@ -100,7 +102,7 @@ async function ensureDaemon(seams) {
         return `o daemon ${r.handshake.packageVersion} é mais novo que este cliente (${PACKAGE_VERSION}) e está sem http: atualize o token-guard deste alvo`;
       }
       // de pé, mas sem HTTP: o próximo nasce lendo o token
-      const swapped = await runSwap(swap, hasTime);
+      const swapped = await swap();
       if (!swapped.ok) return `o daemon sem http não pôde ser reiniciado: ${swapped.error}`;
       continue;
     }
@@ -188,7 +190,6 @@ async function daemonStartMessage() {
   const late = new Promise((resolve) => { timer = setTimeout(() => resolve(LATE), budget); });
   const outcome = await Promise.race([run, late]);
   clearTimeout(timer);
-  if (outcome === LATE && swapActive) return run;
   return outcome === LATE
     ? 'token-guard: o daemon ainda estava subindo no fim do prazo do hook; o guard de comando já vale e o daemon termina de subir sozinho.'
     : outcome;
@@ -224,4 +225,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(() => { /* nunca bloqueia o início da sessão */ });
-module.exports = { ensureDaemon, runSwap, codexNotice, daemonWasDown };
+module.exports = { ensureDaemon, detachedSwap, codexNotice, daemonWasDown };

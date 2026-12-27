@@ -105,7 +105,7 @@ async function main() {
     if (canonical) {
       // Mesmo bloco do hook-cmd: o daemon decide e registra; sem ele, decide e registra aqui. `sent`: o pedido
       // saiu e só a resposta se perdeu, então o daemon pode já ter gravado o bloqueio.
-      const viaDaemon = await tryDaemon('check', { root: P.cwd(canonical), payload: canonical, target: 'cursor' });
+      const viaDaemon = await tryDaemon('check', { root: P.cwd(canonical), payload: canonical, target: 'cursor' }, { bootInBackground: true });
       verdict = viaDaemon.ok ? viaDaemon.result.verdict : decide(canonical, { target: 'cursor' });
       if (!viaDaemon.ok && !viaDaemon.sent) EV.recordDeny(verdict, 'cursor', canonical, P.cwd(canonical));
     }
@@ -125,7 +125,7 @@ async function main() {
 // Só executa quando invocado como hook. Quando importado pelos testes, exporta
 // apenas a tradução — nada de consumir stdin nem escrever em stdout.
 if (require.main === module) {
-  main().catch(() => respond(ALLOW));
+  main().catch(() => respond(ALLOW)).then(P.finish);
 }
 
 module.exports = { toCanonical, eventName, workspaceRoot };

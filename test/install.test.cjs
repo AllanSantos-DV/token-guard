@@ -275,6 +275,21 @@ console.log('\n  [claude] hook http opt-in (--http-hooks) + SessionStart');
   check('install-state guarda que o modo http não foi pedido', stateFile.httpHooks === false, stateFile);
 }
 
+console.log('\n  [codex] config.toml lido por outro processo durante a instalação');
+{
+  const repo = mkrepo('host-codex-busy');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-home-codex-busy-'));
+  const busy = path.join(home, 'ocupado.cjs');
+  fs.writeFileSync(busy, `const fs = require('fs'); const real = fs.renameSync; let left = 3;
+fs.renameSync = (a, b) => { if (String(b).endsWith('config.toml') && left-- > 0) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); return real(a, b); };\n`);
+  const r = runInstall(['--target', 'codex', repo], {
+    HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), NODE_OPTIONS: `--require ${busy.replace(/\\/g, '/')}`,
+  });
+  const cfg = path.join(home, '.codex', 'config.toml');
+  check('rename do config.toml repetido até o leitor soltar', r.status === 0 && fs.existsSync(cfg) && /\[mcp_servers\.token-guard\]/.test(fs.readFileSync(cfg, 'utf8')), (r.stderr || r.stdout || '').slice(-300));
+  fs.rmSync(home, { recursive: true, force: true });
+}
+
 console.log('\n  [codex] ponte mcp_tool -> servidor MCP do token-guard');
 {
   const repo = mkrepo('host-codex');

@@ -10,15 +10,18 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 ### Corrigido
 - **Os hooks do Claude Code não esperam mais o daemon.** Com o daemon fora do ar, `PreToolUse`, `PostToolUse` e `UserPromptSubmit` decidem em processo na hora e o daemon sobe destacado para a próxima chamada, uma vez só entre sessões simultâneas. Daemon lento (conectou e não respondeu) não é dado como fora do ar: o hook decide local sem subir outro. Medido em repouso, com daemon de pé: `PreToolUse` p50 de 1691 para 341 ms, `PostToolUse` de 1653 para 257 ms, `SessionStart` de 985 para 188 ms (Windows 11, 16 núcleos lógicos, 16 GB; 8 execuções por cenário, máquina carregada).
 - **O hook não fica preso quando o daemon está saindo.** Uma conexão ao daemon em encerramento deixava um pedido de pipe pendente que mantinha o processo do hook vivo por 12 s ou mais, depois da decisão; o harness cortava o hook. Os hooks de comando agora saem assim que entregam a saída.
-- A trava de subida do daemon é criada de forma exclusiva e vale 15 s; marca que não grava não dá direito de subir. Daemon vivo e lento não recebe um candidato por cima. A troca do daemon no início da sessão só começa se cabe no prazo do hook.
-- A recusa de cópia temporária não pega `TEMP` na raiz do disco nem na home; o SID é comparado sem diferenciar caixa no Windows; `sent` só vale depois que o socket aceitou o pedido.
-- O instalador repete o `rename` do `settings.json` quando uma sessão aberta o está lendo (EPERM/EBUSY no Windows).
+- A trava de subida do daemon é criada de forma exclusiva e vale 15 s; marca que não grava não dá direito de subir. Daemon vivo e lento não recebe um candidato por cima. A troca do daemon no início da sessão roda em processo à parte: o hook não a espera além do prazo dele e ela termina mesmo depois de o hook sair. Um `shutdown` recebido no meio da troca sem queda não fecha a porta.
+- A recusa de cópia temporária não pega `TEMP` na raiz do disco nem na home; o SID é comparado sem diferenciar caixa no Windows. Um pedido ainda escoando quando o prazo acaba conta como enviado, para a releitura não ser registrada duas vezes.
+- **Cursor:** o hook não espera o daemon subir e sai assim que responde.
+- Com a máquina sem CPU, o hook não desiste mais do payload antes de lê-lo (a chamada passava sem guard).
+- O instalador repete o `rename` do `settings.json` e do `config.toml` do Codex por até 5 s quando outro processo os está lendo (EPERM/EBUSY no Windows).
 - Os hooks e o `status` não carregam mais o servidor do daemon só para ler constantes de protocolo (`lib/daemon-proto.cjs`).
 - Nos primeiros instantes depois que o daemon sobe, a memória de releitura pode estar dividida entre o caminho local e o daemon: faltam alguns stubs de releitura, nunca há bloqueio indevido. O início de sessão sobe o daemon antes da primeira ferramenta.
 
 ### Testes
 - Nova suíte `hook-sem-espera` e `bench/hook-load.cjs` (latência dos cinco hooks em repouso, com 8 sessões e com todos os núcleos ocupados, num HOME isolado).
 - O selftest da cópia instalada ganhou teto de 300 s: em máquina carregada ele passa de 90 s.
+- Nova suíte `hook-preso`: cada adapter de comando sai com um handle pendente, a saída grande chega inteira, o payload é lido depois de o processo ficar sem CPU e a troca do daemon sobrevive à saída do hook.
 
 ## [2.20.2] - 2026-12-01
 

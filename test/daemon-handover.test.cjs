@@ -170,6 +170,18 @@ const logLines = () => {
   const still = await waitHealth((h) => h.pid === swap.pid, 3000);
   check('o daemon em pé segue servindo na mesma porta', !!still && alive(swap.pid), still);
 
+  // Um hook de versão nova manda shutdown ao daemon antigo enquanto o sucessor ainda sobe: a porta não pode fechar.
+  const slowDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-slow-'));
+  fs.mkdirSync(path.join(slowDir, 'adapters'));
+  fs.writeFileSync(path.join(slowDir, 'package.json'), JSON.stringify({ name: '@allansantos-dev/token-guard', version: '9.9.9' }));
+  fs.writeFileSync(path.join(slowDir, 'adapters', 'daemon-server.cjs'), 'setTimeout(() => process.exit(3), 1500);\n');
+  await DC.connectOnce('handover', { daemonServerPath: path.join(slowDir, 'adapters', 'daemon-server.cjs') }, { timeoutMs: 2000 });
+  await DC.connectOnce('shutdown', {}, { timeoutMs: 1000 });
+  await sleep(500);
+  const during = await DH.probeHealth(port, DH.readToken(), 1000);
+  check('shutdown no meio da troca não fecha a porta', !!during && during.pid === swap.pid && alive(swap.pid), during);
+  for (let i = 0; i < 60 && logLines().filter((l) => l.event === 'handover-failed' && l.pid === swap.pid).length < 2; i++) await sleep(100);
+
   // 3 · swapDaemon: antigo sem a troca (handover:false) cai no caminho de sempre, sem fingir
   const legacy = await DC.swapDaemon({ expectedVersion: VERSION, handover: false });
   check('handover:false usa o encerramento e sobe o novo', legacy.ok && !legacy.handover && legacy.pid !== swap.pid && legacy.oldPid === swap.pid, legacy);

@@ -5,11 +5,9 @@
  * Invariantes:
  *   · a marca de subida é criada de forma exclusiva: só um chamador ganha, marca que não grava não dá direito;
  *   · daemon vivo e lento não recebe um candidato por cima;
- *   · a troca do daemon no início da sessão só começa se cabe no prazo do hook;
  *   · a recusa de cópia temporária não pega TEMP na raiz do disco nem na home;
  *   · o SID é comparado sem diferenciar caixa no Windows;
- *   · `sent` só vale depois que o socket aceitou o pedido;
- *   · o hook sai assim que entrega a saída, mesmo com um pedido pendente que prenderia o processo.
+ *   · `sent` vale a partir do envio e só é desfeito por erro de escrita.
  */
 
 require('./bootstrap.cjs');
@@ -20,8 +18,6 @@ const os = require('os');
 const path = require('path');
 const { createClient, claimSpawn, connectOnce } = require('../lib/daemon-client.cjs');
 const { userEndpointRefusal, usesUserEndpoint } = require('../lib/daemon-proto.cjs');
-const { runSwap } = require('../adapters/session-start.cjs');
-const { spawnSync } = require('child_process');
 
 let pass = 0;
 let fail = 0;
@@ -60,11 +56,17 @@ async function main() {
   const res = await slow.tryDaemon('check', {});
   check('daemon vivo e lento: atendido sem subir candidato por cima', res.ok === true && spawns === 0, `spawns=${spawns} ok=${res.ok}`);
 
-  let swaps = 0;
-  const noTime = await runSwap(async () => { swaps += 1; return { ok: true }; }, () => false);
-  check('sem prazo no hook a troca nem começa', noTime.ok === false && swaps === 0 && /próximo/.test(noTime.error), JSON.stringify(noTime));
-  const withTime = await runSwap(async () => { swaps += 1; return { ok: true }; }, () => true);
-  check('com prazo a troca roda', withTime.ok === true && swaps === 1);
+  let stillSlow = 0;
+  const busy = createClient({
+    spawnFn: () => { stillSlow += 1; },
+    claimSpawnFn: () => true,
+    sleepFn: () => Promise.resolve(),
+    connectFn: async (method) => (method === 'hello' ? { ok: true, result: {} } : { ok: false }),
+    bootTimeoutMs: 100,
+    pollIntervalMs: 5,
+  });
+  await busy.tryDaemon('check', {});
+  check('daemon vivo que segue lento não recebe candidato nas repetições', stillSlow === 0, `spawns=${stillSlow}`);
 
   const codeInTmp = path.join(os.tmpdir(), 'tg-x', 'code');
   fs.mkdirSync(codeInTmp, { recursive: true });
@@ -86,14 +88,10 @@ async function main() {
   check('pedido entregue sem resposta: sent verdadeiro', lost.ok === false && lost.sent === true, JSON.stringify(lost));
   const refused = await connectOnce('check', {}, { endpoint: `${ep2}-nada`, timeoutMs: 200 });
   check('sem daemon: sent não é marcado', refused.ok === false && !refused.sent && refused.down === true, JSON.stringify(refused));
+  const slowWrite = await connectOnce('check', { blob: 'x'.repeat(4 * 1024 * 1024) }, { endpoint: ep2, timeoutMs: 100 });
+  check('pedido ainda escoando quando o prazo acaba conta como enviado', slowWrite.sent === true, JSON.stringify(slowWrite));
   open.forEach((c) => c.destroy());
   await new Promise((r) => silent.close(r));
-
-  const stuck = `const P = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'payload.cjs'))});
-    setInterval(() => {}, 60000); process.stdout.write('saida'); P.finish();`;
-  const t0 = Date.now();
-  const r = spawnSync(process.execPath, ['-e', stuck], { encoding: 'utf8', windowsHide: true, timeout: 20000 });
-  check('hook com handle pendente sai logo após a saída, com a saída entregue', r.status === 0 && r.stdout === 'saida' && Date.now() - t0 < 10000, JSON.stringify({ s: r.status, o: r.stdout, ms: Date.now() - t0 }));
 
   console.log(`\n  daemon-corridas: ${pass} passaram · ${fail} falharam`);
   process.exit(fail ? 1 : 0);

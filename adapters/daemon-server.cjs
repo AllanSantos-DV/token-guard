@@ -514,6 +514,8 @@ function start(endpointOverride) {
 
   const server = createServer();
   server.ctx.requestShutdown = () => {
+    // Com a troca em curso este processo já vai sair; sair agora fecharia a porta antes de o sucessor assumi-la.
+    if (handingOver) return;
     process.stderr.write('token-guard daemon: shutdown solicitado (versão desatualizada) — encerrando.\n');
     DL.noteExitReason('shutdown solicitado');
     try { fs.unlinkSync(lockFile); } catch { /* best-effort */ }

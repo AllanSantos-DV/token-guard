@@ -176,15 +176,15 @@ function readJson(file) {
 }
 
 /**
- * Renomeia com nova tentativa: no Windows um leitor concorrente (sessão aberta lendo o settings.json) faz o
- * rename falhar com EPERM/EBUSY por instantes.
+ * Renomeia com nova tentativa por até 5 s: no Windows um leitor concorrente (sessão aberta lendo o
+ * settings.json ou o config.toml, antivírus) faz o rename falhar com EPERM/EBUSY.
  * @param {string} from
  * @param {string} to
  */
 function renameRetrying(from, to) {
   for (let attempt = 0; ; attempt++) {
     try { fs.renameSync(from, to); return; } catch (err) {
-      if (attempt >= 20 || !err || (err.code !== 'EPERM' && err.code !== 'EBUSY' && err.code !== 'EACCES')) {
+      if (attempt >= 100 || !err || (err.code !== 'EPERM' && err.code !== 'EBUSY' && err.code !== 'EACCES')) {
         try { fs.rmSync(from, { force: true }); } catch { /* resto */ }
         throw err;
       }
@@ -911,7 +911,7 @@ function upsertTomlTable(file, table, bodyLines, base, label) {
   if (!DRY) {
     const tmp = file + '.tg-tmp-' + process.pid;
     fs.writeFileSync(tmp, next, 'utf8');
-    fs.renameSync(tmp, file);
+    renameRetrying(tmp, file);
   }
   log(prev ? 'merge' : 'create', label);
 }

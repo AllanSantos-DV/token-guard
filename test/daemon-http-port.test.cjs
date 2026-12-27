@@ -285,7 +285,8 @@ async function stop(child) {
   {
     const stale = DH.readEndpoint();
     try { process.kill(stale.pid); } catch { /* já saiu */ }
-    await new Promise((res) => setTimeout(res, 800));
+    // A morte é assíncrona: com a máquina carregada a porta ainda responde logo após o kill.
+    for (let i = 0; i < 100 && await DH.probeHealth(stale.port, DH.readToken()); i++) await sleep(100);
     fs.writeFileSync(DH.endpointPath(), JSON.stringify(stale));
     check('pré-condição: o arquivo de porta velho está no disco e o daemon não atende', DH.httpPort() === stale.port && !(await DH.probeHealth(stale.port, DH.readToken())), DH.readEndpoint());
     const off =spawnSync(process.execPath, [SESSION], {
