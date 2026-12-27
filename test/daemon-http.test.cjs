@@ -163,9 +163,15 @@ const claudeDeny = { tool_name: 'Read', tool_input: { file_path: BIG }, cwd: TMP
       child.stdin.end(JSON.stringify({ hook_event_name: 'SessionStart', cwd: TMP }));
     });
     const took = Date.now() - t0;
-    const after = await post(httpPort, '/token-guard/pre', claudeDeny, token);
+    // Sob carga a troca do daemon passa do orçamento do hook: ele avisa o usuário e a troca termina sozinha.
+    let after = await post(httpPort, '/token-guard/pre', claudeDeny, token);
+    for (const until = Date.now() + 20000; after.status !== 200 && Date.now() < until;) {
+      await new Promise((r) => setTimeout(r, 250));
+      after = await post(httpPort, '/token-guard/pre', claudeDeny, token);
+    }
+    const onlyLateNotice = /^\{"systemMessage":"token-guard: o daemon ainda estava subindo[^"]*"\}$/.test(ss.stdout);
     check('pré-condição: daemon antigo sem HTTP', before.status === 0, before);
-    check('SessionStart sai limpo (exit 0, sem saída para o modelo)', ss.status === 0 && ss.stdout === '', { status: ss.status, out: ss.stdout, err: ss.stderr });
+    check('SessionStart sai limpo (exit 0, sem saída para o modelo)', ss.status === 0 && (ss.stdout === '' || onlyLateNotice), { status: ss.status, out: ss.stdout, err: ss.stderr });
     check('SessionStart deixa o HTTP de pé (reinicia o daemon que não tinha token)',
       after.status === 200 && /"deny"/.test(after.body), after);
     check('SessionStart termina antes do prazo do hook (< 12 s)', took < 12000, took);

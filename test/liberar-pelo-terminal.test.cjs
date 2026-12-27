@@ -6,7 +6,8 @@
  * Invariantes:
  *   · `rule <id> on|off` e `allow <caminho>` gravam na config do usuário sem perder o resto do arquivo;
  *   · regra desconhecida, estado inválido ou trecho curto demais não gravam nada e saem 1;
- *   · o `status` sugere `allow` para o arquivo barrado 3 vezes pelas regras que a allowlist alcança, e só para ele.
+ *   · o `status` sugere `allow` para o arquivo barrado 3 vezes pelas regras que a allowlist alcança, e só para ele;
+ *   · a linha sugerida nunca leva o que um shell expandiria, nem um caminho que não é o do arquivo no disco.
  */
 
 require('./bootstrap.cjs');
@@ -73,21 +74,36 @@ console.log('\n  [sugestão no status]');
 {
   const t = Date.now();
   const deny = (rule, tool, detail) => ({ t, kind: 'deny', rule, target: 'claude', tool, detail, tokens: null });
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-allow-repo-')).replace(/\\/g, '/');
+  const file = (rel) => {
+    fs.mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
+    fs.writeFileSync(path.join(repo, rel), '');
+    return `${repo}/${rel}`;
+  };
+  const big = file('dados/grande.json');
   const events = [
-    ...[1, 2, 3].map(() => deny('blindRead', 'Read', 'C:/repo/dados/grande.json')),
-    ...[1, 2].map(() => deny('blindRead', 'Read', 'C:/repo/dados/duas-vezes.json')),
+    ...[1, 2, 3].map(() => deny('blindRead', 'Read', big)),
+    ...[1, 2].map(() => deny('blindRead', 'Read', file('dados/duas-vezes.json'))),
     ...[1, 2, 3].map(() => deny('broadScan', 'Glob', '**/*')),
-    ...[1, 2, 3].map(() => deny('blindRead', 'Bash', 'cat C:/repo/dados/shell.log')),
-    ...[1, 2, 3].map(() => deny('noisePath', 'Read', 'C:/repo/liberado/x.js')),
+    ...[1, 2, 3].map(() => deny('blindRead', 'Bash', `cat ${file('dados/shell.log')}`)),
+    ...[1, 2, 3].map(() => deny('noisePath', 'Read', file('liberado/x.js'))),
   ];
+  const hostile = [
+    ...[1, 2, 3].map(() => deny('blindRead', 'Read', file('dados/$(echo x).json'))),
+    ...[1, 2, 3].map(() => deny('blindRead', 'Read', `${repo}/dados/meu arquivo.json`)),
+  ];
+  file('dados/meu  arquivo.json');
   const home = newHome(JSON.stringify({ allowlist: ['liberado/'] }), events);
   const st = run(home, 'status', home);
-  check('o arquivo barrado 3 vezes ganha o comando pronto', st.stdout.includes('token-guard allow "C:/repo/dados/grande.json"'), st.stdout + st.stderr);
+  check('o arquivo barrado 3 vezes ganha o comando pronto', st.stdout.includes(`token-guard allow "${big}"`), st.stdout + st.stderr);
   check('menos de 3, varredura, comando de shell e caminho já liberado não geram sugestão', (st.stdout.match(/token-guard allow /g) || []).length === 1, st.stdout);
   const json = run(home, 'status', home, '--json');
-  check('o --json traz as mesmas sugestões', JSON.stringify(JSON.parse(json.stdout).allowSuggestions) === JSON.stringify([{ path: 'C:/repo/dados/grande.json', rule: 'blindRead', count: 3 }]), json.stdout.slice(-800));
+  check('o --json traz as mesmas sugestões', JSON.stringify(JSON.parse(json.stdout).allowSuggestions) === JSON.stringify([{ path: big, rule: 'blindRead', count: 3 }]), json.stdout.slice(-800));
+  const unsafe = run(newHome(undefined, hostile), 'status');
+  check('nome com expansão de shell e caminho que o registro alterou não viram comando', !/token-guard allow /.test(unsafe.stdout), unsafe.stdout);
   const quiet = run(newHome(undefined, events.slice(3, 5)), 'status');
   check('sem arquivo repetido o status não ganha linha nova', !/liberar\?/.test(quiet.stdout), quiet.stdout);
+  fs.rmSync(repo, { recursive: true, force: true });
 }
 
 console.log(`\n  liberar-pelo-terminal: ${pass} passaram · ${fail} falharam`);
