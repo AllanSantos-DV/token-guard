@@ -42,8 +42,9 @@ function cpuSeconds(pid) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-idlecpu-home-'));
   fs.mkdirSync(path.join(home, '.token-guard'), { recursive: true });
   fs.writeFileSync(path.join(home, '.token-guard', 'daemon-http.token'), 'tok-idle-cpu\n');
+  // A ociosidade precisa sobreviver à partida lenta do PowerShell que mede a CPU.
   const d = spawn(process.execPath, [DAEMON], {
-    env: { ...process.env, HOME: home, USERPROFILE: home, TOKEN_GUARD_SID: `idlecpu-${process.pid}` },
+    env: { ...process.env, HOME: home, USERPROFILE: home, TOKEN_GUARD_SID: `idlecpu-${process.pid}`, TOKEN_GUARD_DAEMON_IDLE_MS: '120000' },
     stdio: 'ignore',
   });
   try {
