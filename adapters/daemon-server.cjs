@@ -571,8 +571,8 @@ function start(endpointOverride) {
       DL.logLifecycle('http-on', on);
       if (!sync.ok) process.stderr.write(`token-guard daemon: settings.json do Claude Code NÃO reapontado para a porta ${port}: ${sync.error}\n`);
       else if (sync.changed) process.stderr.write(`token-guard daemon: ${sync.changed} hook(s) http do Claude Code reapontado(s) para a porta ${port}\n`);
-      // Ícone na bandeja: nasce com o daemon (uma instância por usuário; o próprio script se trava).
-      const tray = TRAY.ensure();
+      // Ícone na bandeja: um por usuário; o que sobrou do daemon anterior dá lugar ao deste código.
+      const tray = TRAY.ensure({ replace: true });
       if (!tray.started && tray.reason) process.stderr.write(`token-guard daemon: ícone da bandeja não iniciado (${tray.reason})\n`);
       return port;
     }, (err) => {

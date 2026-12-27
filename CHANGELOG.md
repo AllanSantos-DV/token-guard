@@ -13,6 +13,7 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - A trava de subida do daemon é criada de forma exclusiva e vale 15 s; marca que não grava não dá direito de subir. Daemon vivo e lento não recebe um candidato por cima. A troca do daemon no início da sessão roda em processo à parte: o hook não a espera além do prazo dele e ela termina mesmo depois de o hook sair. Um `shutdown` recebido no meio da troca sem queda não fecha a porta.
 - A recusa de cópia temporária não pega `TEMP` na raiz do disco nem na home; o SID é comparado sem diferenciar caixa no Windows. Um pedido ainda escoando quando o prazo acaba conta como enviado, para a releitura não ser registrada duas vezes.
 - **Cursor:** o hook não espera o daemon subir e sai assim que responde.
+- **O ícone da bandeja não some mais quando o daemon é trocado ou sai.** Ele passa a viver solto do daemon: numa atualização o ícone é substituído pelo da versão nova, com o daemon fora fica cinza e religa no clique, e o `uninstall` o fecha.
 - Com a máquina sem CPU, o hook não desiste mais do payload antes de lê-lo (a chamada passava sem guard).
 - O instalador repete o `rename` do `settings.json` e do `config.toml` do Codex por até 5 s quando outro processo os está lendo (EPERM/EBUSY no Windows).
 - Os hooks e o `status` não carregam mais o servidor do daemon só para ler constantes de protocolo (`lib/daemon-proto.cjs`).
@@ -21,6 +22,7 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 ### Testes
 - Nova suíte `hook-sem-espera` e `bench/hook-load.cjs` (latência dos cinco hooks em repouso, com 8 sessões e com todos os núcleos ocupados, num HOME isolado).
 - O selftest da cópia instalada ganhou teto de 300 s: em máquina carregada ele passa de 90 s.
+- Nova suíte `tray-vida`: o ícone da bandeja sobrevive à troca e à saída do daemon e fecha no `uninstall`.
 - Nova suíte `hook-preso`: cada adapter de comando sai com um handle pendente, a saída grande chega inteira, o payload é lido depois de o processo ficar sem CPU e a troca do daemon sobrevive à saída do hook.
 
 ## [2.20.2] - 2026-12-01

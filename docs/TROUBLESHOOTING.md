@@ -104,7 +104,7 @@ O hook http falha **aberto**: com o daemon fora do ar, a ferramenta passa sem gu
 - `token-guard setup --no-open` imprime a URL (vale 60 s, uma vez). Se ele disser que o daemon não subiu o http, rode `token-guard status`.
 - "bilhete inválido ou vencido": abra de novo pelo ícone ou por `token-guard setup`; cada bilhete serve uma vez.
 - Tela com "Sem conexão": o daemon reiniciou; feche a aba e abra de novo.
-- O ícone só existe no Windows e nasce com o daemon (também com `ui.tray` ligado e sem `TOKEN_GUARD_TRAY=off`). No Windows 11 ele costuma
+- O ícone só existe no Windows, nasce com o daemon e continua na bandeja quando o daemon sai (também com `ui.tray` ligado e sem `TOKEN_GUARD_TRAY=off`). No Windows 11 ele costuma
   ficar no menu de ícones ocultos (seta ao lado do relógio); arraste para a barra se quiser. Cinza = daemon fora do ar; ele volta no próximo início de sessão ou clicando no ícone.
 - Escolheu "Desligado" para um IDE e ele continua barrando? Um `token-guard.config.json` do repositório pode estar mandando; `token-guard status` mostra a origem da config.
 - Variável de ambiente `TOKEN_GUARD=off` desliga tudo e a tela avisa; remova a variável para voltar a controlar por ela.

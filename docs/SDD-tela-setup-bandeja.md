@@ -86,9 +86,11 @@ tela é empurrada quando o arquivo muda. **Cortes e duplicatas** só são regist
 
 ## 7. O ícone
 
-- Helper PowerShell 5.1 (`adapters/tray.ps1`, `System.Windows.Forms.NotifyIcon`): zero dependências. Nasce com o daemon
-  (`lib/tray.cjs`), sob `conhost.exe --headless` com stdin em pipe (o stdin fechado impede o conhost de executar o filho),
-  um por usuário (mutex `Local\TokenGuardTray`).
+- Helper PowerShell 5.1 (`adapters/tray.ps1`, `System.Windows.Forms.NotifyIcon`): zero dependências. O daemon
+  (`lib/tray.cjs`) o parte sob `conhost.exe --headless` com stdin em pipe (o stdin fechado impede o conhost de executar o
+  filho); como o filho desse conhost cai quando o daemon sai, o script se relança com `-Detach` num conhost próprio. Um
+  por usuário (mutex `Local\TokenGuardTray`): o daemon que parte usa `-Replace`, e o ícone anterior dá lugar ao do código
+  novo; `uninstall` usa `-Quit`.
 - Escudo desenhado em tempo de execução, estados que **não dependem só de cor**: verde com visto (protegendo), âmbar com traço
   curto (em parte), vermelho com barra (desligado), cinza com ponto (daemon fora).
 - Clique ou "Abrir configurações" pede o bilhete e abre o navegador padrão; com o daemon fora, sobe `run-daemon.cmd`. "Fechar o
@@ -109,5 +111,6 @@ tela é empurrada quando o arquivo muda. **Cortes e duplicatas** só são regist
 
 `test/targets.test.cjs` (modo por IDE, catálogo ⇄ config, escrita validada e preservadora, eventos, daemon por alvo e guard
 desligado no pós-processamento), `test/setup-ui.test.cjs` (daemon real isolado: bilhete, cookie, Host, CSRF, CSP, SSE de tela e de
-ícone, `setup --no-open`), `test/tray.test.cjs` (quando sobe, como sobe, parser do PowerShell 5.1, um ícone por estado). Nenhum
+ícone, `setup --no-open`), `test/tray.test.cjs` (quando sobe, como sobe, parser do PowerShell 5.1, um ícone por estado), `test/tray-vida.test.cjs`
+(troca do daemon, daemon fora e fechamento, com processos reais e ícone não exibido). Nenhum
 abre janela ou ícone; nenhum toca o daemon do usuário.

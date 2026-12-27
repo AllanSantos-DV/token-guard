@@ -7,7 +7,12 @@
 # (127.0.0.1, header X-Token-Guard) e escreve numa tabela compartilhada; o timer de 400 ms do
 # formulário só lê essa tabela local para repintar (nenhuma consulta de rede em laço).
 #
-# Uma instância por usuário (mutex). Lançado pelo daemon sob `conhost.exe --headless`: sem janela.
+# Uma instância por usuário (mutex). Lançado pelo daemon sob `conhost.exe --headless`: sem janela. O ícone
+# não depende da vida do daemon: sem ele, fica cinza e religa o daemon no clique.
+#   -Detach           relança o ícone solto do processo que chamou e sai
+#   -Replace          pede ao ícone em execução que saia e assume o lugar (código novo depois de uma troca)
+#   -Quit             pede ao ícone em execução que saia
+#   -NoIcon           roda sem exibir o ícone (testes)
 #   -ProfileDir <pasta>     raiz do perfil (padrão $env:USERPROFILE; os testes apontam para uma pasta temporária)
 #   -DumpIcons <pasta> grava um PNG de cada estado e sai (prova dos pixels reais; não abre nada)
 #   -StatusFile <arq>  a cada repintura grava ali o que o ícone mostra (estado, título, dica) e o PNG
@@ -16,10 +21,34 @@
 param(
   [string]$ProfileDir = $env:USERPROFILE,
   [string]$DumpIcons = '',
-  [string]$StatusFile = ''
+  [string]$StatusFile = '',
+  [string]$MutexName = 'Local\TokenGuardTray',
+  [switch]$NoIcon,
+  [switch]$Detach,
+  [switch]$Replace,
+  [switch]$Quit
 )
 
 $ErrorActionPreference = 'Stop'
+$quitSignal = New-Object System.Threading.EventWaitHandle($false, [System.Threading.EventResetMode]::AutoReset, "$MutexName-quit")
+
+if ($Quit) {
+  [void]$quitSignal.Set()
+  exit 0
+}
+
+if ($Detach) {
+  # Um filho do conhost com o stdin em pipe cai quando o pai dele sai, então o ícone nasce em outro conhost.
+  $arguments = @('--headless', 'powershell.exe', '-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass',
+    '-File', "`"$PSCommandPath`"", '-MutexName', "`"$MutexName`"", '-ProfileDir', "`"$ProfileDir`"")
+  if ($StatusFile) { $arguments += '-StatusFile', "`"$StatusFile`"" }
+  if ($Replace) { $arguments += '-Replace' }
+  if ($NoIcon) { $arguments += '-NoIcon' }
+  # Diretório neutro: o ícone vive mais que o daemon e não pode prender a pasta de onde ele partiu.
+  Start-Process -FilePath 'conhost.exe' -ArgumentList $arguments -WindowStyle Hidden -WorkingDirectory $env:SystemRoot
+  exit 0
+}
+
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -Namespace TG -Name Native -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool DestroyIcon(System.IntPtr h);'
@@ -73,9 +102,17 @@ if ($DumpIcons) {
   exit 0
 }
 
-$createdNew = $false
-$mutex = New-Object System.Threading.Mutex($true, 'Local\TokenGuardTray', [ref]$createdNew)
-if (-not $createdNew) { exit 0 }
+$mutex = New-Object System.Threading.Mutex($false, $MutexName)
+# Um dono que morreu sem soltar o mutex o entrega ao próximo, por meio de uma exceção.
+function Wait-Ownership([int]$ms) {
+  try { return $mutex.WaitOne($ms) } catch [System.Threading.AbandonedMutexException] { return $true }
+}
+if (-not (Wait-Ownership 0)) {
+  if (-not $Replace) { exit 0 }
+  [void]$quitSignal.Set()
+  if (-not (Wait-Ownership 30000)) { exit 0 }
+}
+[void]$quitSignal.Reset()
 
 $tgDir = Join-Path $ProfileDir '.token-guard'
 
@@ -156,7 +193,7 @@ $null = $menu.Items.Add('-')
 $open = $menu.Items.Add('Abrir configurações')
 $exit = $menu.Items.Add('Fechar o ícone')
 $icon.ContextMenuStrip = $menu
-$icon.Visible = $true
+$icon.Visible = -not $NoIcon
 
 $script:currentIcon = $null
 function Update-View {
@@ -192,6 +229,7 @@ $exit.add_Click({ [System.Windows.Forms.Application]::Exit() })
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 400
 $timer.add_Tick({
+  if ($quitSignal.WaitOne(0)) { [System.Windows.Forms.Application]::Exit(); return }
   if ($shared.dirty) {
     $shared.dirty = $false
     if (-not $shared.show) { [System.Windows.Forms.Application]::Exit(); return }

@@ -43,6 +43,10 @@ console.log('\n  [quando o ícone sobe]');
   const c = calls[0] || { args: [], opts: {} };
   check('sobe sob conhost --headless (nunca pisca console)', c.cmd === 'conhost.exe' && c.args[0] === '--headless' && c.args[1] === 'powershell.exe', c);
   check('sem janela, desanexado, no script da bandeja', c.opts.windowsHide === true && c.opts.detached === true && c.opts.stdio[0] === 'pipe' && c.args.includes(TRAY.SCRIPT) && c.args.includes('-STA'));
+  check('solta o ícone do daemon e não troca o que já está de pé', c.args.includes('-Detach') && !c.args.includes('-Replace'), c.args);
+  TRAY.ensure({ platform: 'win32', spawnFn, replace: true, cfg: { ui: { tray: true } } });
+  check('o daemon que parte pede o lugar do ícone antigo', calls.length === 2 && calls[1].args.includes('-Replace'), calls[1] && calls[1].args);
+  check('SID isolado usa um mutex próprio, nunca o do usuário', TRAY.mutexName() !== 'Local\\TokenGuardTray' && c.args.includes(TRAY.mutexName()), c.args);
   const boom = TRAY.ensure({ platform: 'win32', cfg: { ui: { tray: true } }, spawnFn: () => { throw new Error('sem powershell'); } });
   check('falha ao subir vira motivo legível, não exceção (fail-open)', boom.started === false && boom.reason === 'sem powershell', boom);
 
