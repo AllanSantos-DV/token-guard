@@ -25,7 +25,7 @@ próprio Windows.
 
 ## Pacote
 
-`npm pack` extraído, 192 arquivos lidos: zero e-mail, zero caminho `C:\Users\<conta>` e zero nome de máquina.
+`npm pack` extraído, 194 arquivos lidos: zero e-mail, zero caminho `C:\Users\<conta>` e zero nome de máquina.
 `owner-identity-sweep.mjs` no pacote extraído e no projeto: limpo.
 
 ## Espera do "escopo dos hooks"
@@ -81,6 +81,15 @@ Sobre `963e8ec..3606623`:
 | caminho terminado em `\` deixava a aspa aberta ao colar no bash | corrigido: não é sugerido |
 | teste da barra dobrada só provava algo no Windows | corrigido: o teste cria o arquivo quando o nome é distinto |
 
+Sobre `3606623..ea22b66`:
+
+| Achado | Destino |
+|---|---|
+| comentário dizia que o bash consome a barra final, que na verdade escapa a aspa | corrigido |
+| o teste deixava uma pasta no temporário fora do Windows | corrigido |
+
+Sobre `ea22b66..f8ed5d0`: sem achados.
+
 ## Lente irmã
 
 Três candidatos, todos aditivos e construídos: receita de CI para `--max-tokens`, `rule` e `allow` no terminal e a
@@ -88,8 +97,9 @@ sugestão de `allow` no `status`. Nenhum substitutivo.
 
 ## Duplicatas
 
-`project_manage action=duplicates`: 0 grupos exatos, 0 quase exatos, pares semânticos a partir de 0,90. Nenhum dos
-listados envolve `bench/hook-load.cjs`, `lib/daemon-proto.cjs` ou `lib/swap-daemon.cjs`.
+`project_manage action=duplicates`: 0 grupos exatos, 0 quase exatos e 50 pares semânticos a partir de 0,90. Dos pares
+listados pela ferramenta, um toca arquivo novo: `swapDaemon` × o `main` de `bench/hook-load.cjs` (0,913), mantido
+porque um troca o daemon e o outro mede os hooks.
 
 | Par | Destino |
 |---|---|
