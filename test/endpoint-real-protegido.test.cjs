@@ -48,6 +48,10 @@ check('pasta temporária + SID estável do usuário → recusa', Boolean(userEnd
 check('pasta temporária + SID próprio → segue', userEndpointRefusal({ codeDir: COPY, sid: 'teste-isolado', user, uid: user }) === null);
 check('fora de pasta temporária → nunca recusa, mesmo no endpoint do usuário', userEndpointRefusal({ codeDir: ROOT, tmpDir: path.join(os.tmpdir(), 'outra'), sid: '' }) === null);
 check('o SID do usuário é reconhecido como o do usuário', usesUserEndpoint({ sid: user, user, uid: user }) && !usesUserEndpoint({ sid: 'x', user, uid: user }));
+if (process.platform === 'win32') {
+  check('o SID do usuário com ponto no fim é o do usuário', usesUserEndpoint({ sid: `${user}.`, user }));
+  check('um SID que só termina no nome do usuário é outro pipe', !usesUserEndpoint({ sid: `teste\\${user}`, user }));
+}
 
 console.log('\n  [servidor da cópia]');
 const runServer = (args, env) => spawnSync(process.execPath, ['-r', fakeUser, path.join(COPY, 'adapters', 'daemon-server.cjs'), ...args], { env, encoding: 'utf8', timeout: 20000, windowsHide: true });
@@ -75,6 +79,22 @@ if (process.platform === 'win32') {
   const dotted = runServer([], { ...envWithout(), TOKEN_GUARD_SID: `${serverUser}.` });
   check('o SID do usuário com ponto no fim: também sai com 2', dotted.status === 2, `status ${dotted.status} ${dotted.stderr}`);
 }
+
+console.log('\n  [troca do daemon pela cópia]');
+// Todas as dependências são falsas e o usuário é inventado: mesmo sem a recusa, nada real é tocado.
+const swapScript = path.join(COPY, 'troca.cjs');
+fs.writeFileSync(swapScript, `let calls = 0;
+const no = () => { calls += 1; return null; };
+require('./lib/daemon-client.cjs').swapDaemon({
+  token: 'x', stopTimeoutMs: 1, bootTimeoutMs: 1, handoverTimeoutMs: 1, killWaitMs: 1,
+  connectFn: async () => { calls += 1; return { ok: false }; },
+  healthFn: async () => no(), readEndpointFn: no, readEndpointRecordFn: no,
+  spawnFn: no, isAliveFn: () => false, killFn: no, sleepFn: async () => {},
+}).then((r) => process.stdout.write(JSON.stringify({ ok: r.ok, error: r.error, calls })));`);
+const swap = spawnSync(process.execPath, ['-r', fakeUser, swapScript], { env: envWithout(), encoding: 'utf8', timeout: 20000, windowsHide: true });
+let swapped = {};
+try { swapped = JSON.parse(swap.stdout); } catch { /* a asserção mostra a saída */ }
+check('sem SID: a troca é recusada sem falar com o daemon', swapped.ok === false && /recusado/.test(swapped.error || '') && swapped.calls === 0, `${swap.stdout} ${swap.stderr}`);
 
 console.log('\n  [hook da cópia]');
 const payload = { hook_event_name: 'PostToolUse', session_id: 's', cwd: COPY, tool_name: 'Bash', tool_input: { command: 'echo' }, tool_response: { stdout: 'x' } };
