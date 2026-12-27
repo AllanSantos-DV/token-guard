@@ -30,10 +30,19 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$quitSignal = New-Object System.Threading.EventWaitHandle($false, [System.Threading.EventResetMode]::AutoReset, "$MutexName-quit")
+$mutex = New-Object System.Threading.Mutex($false, $MutexName)
+# Um dono que morreu sem soltar o mutex o entrega ao próximo, por meio de uma exceção.
+function Wait-Ownership([int]$ms) {
+  try { return $mutex.WaitOne($ms) } catch [System.Threading.AbandonedMutexException] { return $true }
+}
+# "Fechar" vale para todo ícone, o que roda e o que espera a vez (fica sinalizado); "ceder" é só para o dono atual.
+$quitSignal = New-Object System.Threading.EventWaitHandle($false, [System.Threading.EventResetMode]::ManualReset, "$MutexName-quit")
+$yieldSignal = New-Object System.Threading.EventWaitHandle($false, [System.Threading.EventResetMode]::AutoReset, "$MutexName-yield")
 
 if ($Quit) {
   [void]$quitSignal.Set()
+  if (-not (Wait-Ownership 10000)) { exit 1 }
+  $mutex.ReleaseMutex()
   exit 0
 }
 
@@ -102,17 +111,15 @@ if ($DumpIcons) {
   exit 0
 }
 
-$mutex = New-Object System.Threading.Mutex($false, $MutexName)
-# Um dono que morreu sem soltar o mutex o entrega ao próximo, por meio de uma exceção.
-function Wait-Ownership([int]$ms) {
-  try { return $mutex.WaitOne($ms) } catch [System.Threading.AbandonedMutexException] { return $true }
-}
 if (-not (Wait-Ownership 0)) {
   if (-not $Replace) { exit 0 }
-  [void]$quitSignal.Set()
+  [void]$yieldSignal.Set()
   if (-not (Wait-Ownership 30000)) { exit 0 }
 }
-[void]$quitSignal.Reset()
+# Um ícone anterior que não escuta o sinal morre sem consumi-lo.
+[void]$yieldSignal.Reset()
+# Ícone não exibido só existe em teste: um teste abortado não o deixa vivo.
+$deadline = if ($NoIcon) { (Get-Date).AddMinutes(3) } else { [datetime]::MaxValue }
 
 $tgDir = Join-Path $ProfileDir '.token-guard'
 
@@ -229,7 +236,7 @@ $exit.add_Click({ [System.Windows.Forms.Application]::Exit() })
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 400
 $timer.add_Tick({
-  if ($quitSignal.WaitOne(0)) { [System.Windows.Forms.Application]::Exit(); return }
+  if ($quitSignal.WaitOne(0) -or $yieldSignal.WaitOne(0) -or (Get-Date) -gt $deadline) { [System.Windows.Forms.Application]::Exit(); return }
   if ($shared.dirty) {
     $shared.dirty = $false
     if (-not $shared.show) { [System.Windows.Forms.Application]::Exit(); return }

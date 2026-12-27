@@ -42,6 +42,7 @@ function check(label, ok, detail) {
 function trays() {
   const cmd = `Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and ($_.CommandLine -replace '"', '') -like '*-MutexName *${MARK.trim()}*' -and $_.CommandLine -notlike '*-Detach*' } | ForEach-Object { $_.ProcessId }`;
   const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8', windowsHide: true, timeout: 60000 });
+  if (r.status !== 0) throw new Error(`consulta de processos falhou: ${r.error ? r.error.message : r.stderr}`);
   return String(r.stdout).split(/\s+/).filter(Boolean).map(Number);
 }
 
@@ -88,9 +89,8 @@ async function daemonUp(notPid) {
     await sleep(4000);
     check('o ícone continua vivo sem daemon', trays().length === 1);
 
-    TRAY.close();
-    const gone = await until(trays, (l) => l.length === 0, 15000);
-    check('close() encerra o ícone', gone.length === 0, gone);
+    const closed = TRAY.close();
+    check('close() só confirma com o ícone já fora', closed.ok && trays().length === 0, closed);
   } catch (err) {
     check('o teste rodou até o fim', false, err.stack);
   } finally {
