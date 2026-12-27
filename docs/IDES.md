@@ -26,7 +26,7 @@ Cada linha da matriz abaixo tem um alvo (`claude`, `codex`, `cursor`, `copilot`,
 | Copilot CLI (repo) | `repo` | `PreToolUse` via `.github/hooks/hooks.json` | ✅ sim | todas as 4 |
 | Claude Code | `claude` | `PreToolUse` de comando (daemon por IPC, local e em silêncio com o daemon fora); `--http-hooks` troca por hook http servido pelo daemon (sem processo por chamada) | ✅ sim | todas as 4 |
 | Claude Code (scout) | `claude` | `SubagentStart` de comando (matcher `^scout$`) injeta o bloco `subagente`; `~/.claude/agents/scout.agent.md` | ❌ só injeta | contrato de saída do scout |
-| Claude Code (saída) | `claude` | `PostToolUse` http · `updatedToolOutput` (v2.1.121+) | ✅ substitui | bigResult real |
+| Claude Code (saída) | `claude` | `PostToolUse` de comando (http com `--http-hooks`) · `updatedToolOutput` (v2.1.121+) | ✅ substitui | bigResult real |
 | Codex CLI | `codex` | `PreToolUse` **`mcp_tool`** → servidor MCP do token-guard (sem processo por chamada) | ✅ sim, depois de aprovado em `/hooks` | shellDump (o agente lê arquivos pelo shell) |
 | Cursor (IDE) | `cursor` | `preToolUse` genérico (recente) + os 3 nomeados | ✅ sim | **todas as 4** |
 | Cursor CLI (`cursor-agent`) | `cursor` | subset dos eventos | ⚠️ mínimo | shellDump (+ o que o CLI entregar) |
@@ -82,11 +82,11 @@ O evento de shell do Cursor não tem corte pós-execução; por isso `blindRead`
 No `cursor-agent` (CLI), a entrega continua reduzida (só shell) — limitação do
 harness, não deste adapter.
 
-### Claude Code: hook http, sem processo por chamada
+### Claude Code: hook http, sem processo por chamada (opt-in)
 
-No hook de comando o Claude Code abre um processo Node a cada chamada — numa
+No hook de comando, que é o padrão, o Claude Code abre um processo Node a cada chamada — numa
 máquina com antivírus que inspeciona cada processo novo, é isso, não a decisão,
-que custa. Desde a 2.6.0 o `init --target claude` registra os três eventos como
+que custa. Com `init --target claude --http-hooks` os três eventos são registrados como
 hook `type: "http"`: o Claude Code faz POST do mesmo JSON para o daemon em
 `127.0.0.1` (porta registrada em `~/.token-guard/daemon-http.json`; token no header `X-Token-Guard`) e lê a
 resposta no mesmo formato. Um hook `SessionStart` de comando — um processo por

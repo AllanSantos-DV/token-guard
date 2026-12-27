@@ -66,7 +66,7 @@ e é exatamente ela que este kit governa.
 |---|---|---|
 | `adapters/copilot-cli.mjs` | Copilot CLI / Copilot App (in-process, sub-milissegundo) | ✅ |
 | `adapters/hook-cmd.cjs` | Copilot CLI (`hooks.json`, alvo `repo`) e Claude Code (padrão) | ✅ |
-| `adapters/daemon-http.cjs` | Claude Code — `PreToolUse`/`PostToolUse`/`UserPromptSubmit` como hook http no daemon, sem processo por chamada | ✅ |
+| `adapters/daemon-http.cjs` | Claude Code — `PreToolUse`/`PostToolUse`/`UserPromptSubmit` como hook http no daemon, sem processo por chamada (opt-in com `--http-hooks`) | ✅ |
 | `adapters/session-start.cjs` | Claude Code — `SessionStart` sobe o daemon antes da primeira ferramenta | — |
 | `adapters/subagent-start.cjs` | Claude Code — `SubagentStart` do scout injeta o bloco `subagente` do contrato | ❌ só injeta |
 | `adapters/prompt-hook.cjs` | `UserPromptSubmit` (modo comando) — injeta o contrato de saída 1×/sessão | ❌ só injeta |
@@ -414,8 +414,8 @@ por conversa. Há dois modos de execução, e a diferença entre eles é de pol�
 | Onde | `~/.copilot/`, `~/.claude/`, `~/.codex/`, `~/.cursor/`, `~/.token-guard/` | `.github/` do repo |
 | Alcance | Todos os repos **desta máquina** | Só este repo, **mas viaja no git** |
 | Quem herda | só você | **quem clonar** |
-| Execução | in-process (Copilot) · hook http no daemon (Claude Code) · `mcp_tool` no servidor MCP (Codex) · comando (Cursor) | comando por chamada |
-| Custo por chamada | **sub-milissegundo** in-process · **~1–2 ms** no hook http do Claude Code · no modo comando, ~1–4 ms de decisão mais o spawn do hook | spawn do hook por chamada |
+| Execução | in-process (Copilot) · comando (Claude Code e Cursor; no Claude Code, hook http no daemon com `--http-hooks`) · `mcp_tool` no servidor MCP (Codex) | comando por chamada |
+| Custo por chamada | **sub-milissegundo** in-process · no modo comando, ~1–4 ms de decisão mais o spawn do hook · **~1–2 ms** no hook http do Claude Code | spawn do hook por chamada |
 | Extras | expõe `token_audit` e `token_guard_status` ao agente | — |
 | Repositório do cliente | ✅ nada é commitado | ❌ exige commit |
 
@@ -486,7 +486,7 @@ diferença tende a ser maior — meça na sua. `--http-hooks` liga o hook http, 
 Duas defesas, nesta ordem:
 
 1. **Use um caminho sem processo por chamada** quando o alcance de máquina servir:
-   plugin no Copilot, hook http no Claude Code (padrão da 2.6.0), `mcp_tool` no Codex.
+   plugin no Copilot, hook http no Claude Code (`--http-hooks`), `mcp_tool` no Codex.
 2. **No modo repositório**, o `matcher` do `hooks.json` impede o processo de nascer
    para ferramentas que nunca seriam barradas (`edit`, `create`, PR, issue). Supondo
    ~36 chamadas de ferramenta por sessão e ~40% delas nas famílias vigiadas, são ~14

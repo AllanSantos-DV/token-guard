@@ -20,6 +20,7 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - Um caminho com trecho parecido com flag (`relatorios-l2025`, `v-L3`, `x-include`) não desliga mais o bloqueio de leitura e listagem pelo shell.
 - O instalador repete o `rename` do `settings.json` e do `config.toml` do Codex por até 5 s quando outro processo os está lendo (EPERM/EBUSY no Windows).
 - Os hooks e o `status` não carregam mais o servidor do daemon só para ler constantes de protocolo (`lib/daemon-proto.cjs`).
+- A descrição do pacote no npm e os guias diziam que o Claude Code usa hook http por padrão. O padrão é o hook de comando; o hook http, sem processo por chamada, é opt-in com `--http-hooks`.
 - Nos primeiros instantes depois que o daemon sobe, a memória de releitura pode estar dividida entre o caminho local e o daemon: faltam alguns stubs de releitura, nunca há bloqueio indevido. O início de sessão sobe o daemon antes da primeira ferramenta.
 
 ### Acrescentado
