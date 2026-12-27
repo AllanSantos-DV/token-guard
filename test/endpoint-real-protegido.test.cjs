@@ -3,8 +3,9 @@
  * endpoint-real-protegido.test.cjs — uma cópia temporária do programa nunca abre o pipe do daemon real.
  *
  * Invariantes:
- *   · código rodando de pasta temporária com o endpoint do usuário (sem SID, ou o SID estável dele) é recusado em
- *     voz alta: o servidor sai com 2 e o hook avisa em stderr sem conectar nem subir daemon;
+ *   · código rodando de pasta temporária com o endpoint do usuário é recusado em voz alta: o servidor sai com 2 e o
+ *     hook avisa em stderr sem conectar nem subir daemon. Sem argumento, o endpoint é o do usuário quando não há SID
+ *     ou o SID é o estável dele; por argumento, vale o nome do pipe, com qualquer SID;
  *   · com SID isolado a mesma cópia funciona;
  *   · código fora de pasta temporária (a instalação) nunca é recusado.
  */
@@ -67,6 +68,12 @@ check('argumento com o endpoint do usuário e outro SID no ambiente: também sai
 if (process.platform === 'win32') {
   const upper = runServer([userEndpoint.toUpperCase()], envWithout());
   check('o mesmo pipe escrito em outra caixa: também sai com 2', upper.status === 2, `status ${upper.status} ${upper.stderr}`);
+  for (const suffix of ['.', ' ', '\\.']) {
+    const same = runServer([userEndpoint + suffix], envWithout());
+    check(`o mesmo pipe com ${JSON.stringify(suffix)} no fim: também sai com 2`, same.status === 2, `status ${same.status} ${same.stderr}`);
+  }
+  const dotted = runServer([], { ...envWithout(), TOKEN_GUARD_SID: `${serverUser}.` });
+  check('o SID do usuário com ponto no fim: também sai com 2', dotted.status === 2, `status ${dotted.status} ${dotted.stderr}`);
 }
 
 console.log('\n  [hook da cópia]');
