@@ -758,12 +758,13 @@ function start(endpointOverride) {
 }
 
 if (require.main === module) {
-  const refusal = process.argv[2] ? null : require('../lib/daemon-proto.cjs').userEndpointRefusal();
+  const given = process.argv[2];
+  const refusal = !given || given === defaultEndpoint() ? require('../lib/daemon-proto.cjs').userEndpointRefusal() : null;
   if (refusal) {
     process.stderr.write(`${refusal}\n`);
     process.exit(2);
   }
-  start(process.argv[2] || undefined);
+  start(given || undefined);
 }
 
 module.exports = {

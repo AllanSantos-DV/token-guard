@@ -77,13 +77,25 @@ DC.tryDaemon = async () => ({ ok: true, result: {}, handshake: { protocolVersion
 DC.swapDaemon = () => new Promise((r) => setTimeout(() => r({ ok: true }), 20000));
 `);
 const sid = `tg-preso-troca-${process.pid}`;
+const mute = path.join(work, 'daemon-mudo.cjs');
+fs.writeFileSync(mute, `require(${lib('daemon-client.cjs')}).tryDaemon = () => new Promise((r) => setTimeout(() => r({ ok: false }), 20000));\n`);
+const slowStart = (settings, stub = slowSwap) => {
+  const home = fs.mkdtempSync(path.join(work, 'home-'));
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify(settings));
+  return spawnSync(process.execPath, ['-r', stub, path.join(ROOT, 'adapters', 'session-start.cjs')], {
+    input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', cwd: work }), encoding: 'utf8', windowsHide: true, timeout: 40000,
+    env: { ...process.env, HOME: home, USERPROFILE: home, TOKEN_GUARD: '', TOKEN_GUARD_SID: sid, TOKEN_GUARD_UPDATE_CHECK: 'off', TOKEN_GUARD_DAEMON_IDLE_MS: '4000' },
+  });
+};
 const t0 = Date.now();
-const session = spawnSync(process.execPath, ['-r', slowSwap, path.join(ROOT, 'adapters', 'session-start.cjs')], {
-  input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', cwd: work }), encoding: 'utf8', windowsHide: true, timeout: 40000,
-  env: { ...process.env, TOKEN_GUARD: '', TOKEN_GUARD_SID: sid, TOKEN_GUARD_UPDATE_CHECK: 'off', TOKEN_GUARD_DAEMON_IDLE_MS: '4000' },
-});
+const session = slowStart({});
 const took = Date.now() - t0;
 check('troca demorada do daemon não segura o início da sessão além do prazo do hook', session.status === 0 && took < 12000, JSON.stringify({ status: session.status, ms: took, out: session.stdout.slice(0, 200) }));
+const late = slowStart({}, mute);
+check('aviso de atraso com hooks de comando diz que o guard de comando já vale', /guard de comando já vale/.test(late.stdout), late.stdout.slice(0, 200));
+const overHttp = slowStart({ hooks: { PreToolUse: [{ hooks: [{ type: 'http', url: 'http://127.0.0.1:1/token-guard/pre' }] }] } }, mute);
+check('aviso de atraso com hooks http diz que eles falham aberto até o daemon subir', /hooks http falham aberto/.test(overHttp.stdout) && !/guard de comando/.test(overHttp.stdout), overHttp.stdout.slice(0, 200));
 
 const marker = path.join(work, 'troca-concluida');
 const swapScript = path.join(work, 'troca.cjs');

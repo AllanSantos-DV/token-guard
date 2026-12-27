@@ -32,8 +32,13 @@ for (const f of ['package.json', 'config.default.json', 'contract.default.md']) 
   try { fs.copyFileSync(path.join(ROOT, f), path.join(COPY, f)); } catch { /* opcional */ }
 }
 
+// Os servidores da cópia veem um usuário inventado: se a recusa falhar, o que abre é um pipe de ninguém.
+const FAKE_USER = `tg-ninguem-${process.pid}`;
+const fakeUser = path.join(COPY, 'usuario-falso.cjs');
+fs.writeFileSync(fakeUser, `require('os').userInfo = () => ({ username: ${JSON.stringify(FAKE_USER)} });\n`);
 const user = process.platform === 'win32' ? defaultWindowsSid() : String(process.getuid ? process.getuid() : 0);
-const baseEnv = { ...process.env, TOKEN_GUARD_TRAY: 'off', TOKEN_GUARD_DAEMON_IDLE_MS: '4000' };
+const serverUser = process.platform === 'win32' ? FAKE_USER : user;
+const baseEnv = { ...process.env, TOKEN_GUARD_TRAY: 'off', TOKEN_GUARD_DAEMON_IDLE_MS: '4000', XDG_RUNTIME_DIR: COPY };
 const envWithout = () => { const e = { ...baseEnv }; delete e.TOKEN_GUARD_SID; return e; };
 
 console.log('\n  [a regra]');
@@ -44,12 +49,17 @@ check('fora de pasta temporária → nunca recusa, mesmo no endpoint do usuário
 check('o SID do usuário é reconhecido como o do usuário', usesUserEndpoint({ sid: user, user, uid: user }) && !usesUserEndpoint({ sid: 'x', user, uid: user }));
 
 console.log('\n  [servidor da cópia]');
-const server = spawnSync(process.execPath, [path.join(COPY, 'adapters', 'daemon-server.cjs')], { env: envWithout(), encoding: 'utf8', timeout: 20000, windowsHide: true });
+const runServer = (args, env) => spawnSync(process.execPath, ['-r', fakeUser, path.join(COPY, 'adapters', 'daemon-server.cjs'), ...args], { env, encoding: 'utf8', timeout: 20000, windowsHide: true });
+const userEndpoint = process.platform === 'win32' ? `\\\\.\\pipe\\token-guard-${FAKE_USER}` : path.join(COPY, `token-guard-${user}.sock`);
+const server = runServer([], envWithout());
 check('sem SID: sai com 2', server.status === 2, `status ${server.status} ${server.stderr}`);
 check('sem SID: diz por quê e como corrigir', /recusado/.test(server.stderr || '') && /TOKEN_GUARD_SID/.test(server.stderr || ''), server.stderr);
 
-const sameUser = spawnSync(process.execPath, [path.join(COPY, 'adapters', 'daemon-server.cjs')], { env: { ...envWithout(), TOKEN_GUARD_SID: user }, encoding: 'utf8', timeout: 20000, windowsHide: true });
+const sameUser = runServer([], { ...envWithout(), TOKEN_GUARD_SID: serverUser });
 check('com o SID estável do usuário: também sai com 2', sameUser.status === 2, `status ${sameUser.status} ${sameUser.stderr}`);
+
+const byArgument = runServer([userEndpoint], envWithout());
+check('endpoint do usuário passado como argumento: também sai com 2', byArgument.status === 2 && /recusado/.test(byArgument.stderr || ''), `status ${byArgument.status} ${byArgument.stderr}`);
 
 console.log('\n  [hook da cópia]');
 const payload = { hook_event_name: 'PostToolUse', session_id: 's', cwd: COPY, tool_name: 'Bash', tool_input: { command: 'echo' }, tool_response: { stdout: 'x' } };

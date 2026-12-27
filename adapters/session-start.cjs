@@ -174,12 +174,12 @@ const LATE = Symbol('daemon-atrasado');
  */
 async function daemonStartMessage() {
   const budget = Math.max(1000, DAEMON_BUDGET_MS - process.uptime() * 1000);
+  const httpMode = () => registeredPorts(DH.claudeSettingsPath()).ports.length > 0;
   const run = (async () => {
     const wasDown = await daemonWasDown();
     const problem = await ensureDaemon();
     if (problem) {
-      const httpMode = registeredPorts(DH.claudeSettingsPath()).ports.length > 0;
-      return httpMode
+      return httpMode()
         ? `token-guard: ${problem} — os hooks http vão falhar aberto (ferramentas sem guard) até o daemon subir.`
         : `token-guard: ${problem} — o hook de comando segue decidindo sem o daemon; o guard continua valendo.`;
     }
@@ -191,9 +191,9 @@ async function daemonStartMessage() {
   const late = new Promise((resolve) => { timer = setTimeout(() => resolve(LATE), budget); });
   const outcome = await Promise.race([run, late]);
   clearTimeout(timer);
-  return outcome === LATE
-    ? 'token-guard: o daemon ainda estava subindo no fim do prazo do hook; o guard de comando já vale e o daemon termina de subir sozinho.'
-    : outcome;
+  if (outcome !== LATE) return outcome;
+  const guard = httpMode() ? 'os hooks http falham aberto (ferramentas sem guard) até ele subir' : 'o guard de comando já vale';
+  return `token-guard: o daemon ainda estava subindo no fim do prazo do hook; ${guard} e o daemon termina de subir sozinho.`;
 }
 
 async function main() {
