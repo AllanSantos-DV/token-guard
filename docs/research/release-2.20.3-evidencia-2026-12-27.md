@@ -25,7 +25,7 @@ próprio Windows.
 
 ## Pacote
 
-`npm pack` extraído, 194 arquivos lidos: zero e-mail, zero caminho `C:\Users\<conta>` e zero nome de máquina.
+`npm pack` extraído, 193 arquivos lidos: zero e-mail, zero caminho `C:\Users\<conta>` e zero nome de máquina.
 `owner-identity-sweep.mjs` no pacote extraído e no projeto: limpo.
 
 ## Espera do "escopo dos hooks"
@@ -90,6 +90,20 @@ Sobre `3606623..ea22b66`:
 
 Sobre `ea22b66..f8ed5d0`: sem achados.
 
+Das revisões seguintes, até `ed9e472`:
+
+| Achado | Destino |
+|---|---|
+| guias ainda davam o hook http como padrão | corrigido |
+| recusa de cópia temporária não valia para o endpoint recebido por argumento | corrigido: decide pelo nome do endpoint |
+| aviso de atraso prometia o guard de comando no modo http | corrigido |
+| nome do pipe com ponto, espaço ou barra no fim escapava da recusa | corrigido |
+| SID com separador era tratado como o do usuário | corrigido |
+| troca do daemon aceitava cópia temporária, e com endpoint explícito pulava a recusa | corrigido no cliente e na troca |
+| CHANGELOG e evidência diziam mais do que o código fazia | corrigido |
+
+Sobre `ed9e472..6122d68`: um achado baixo, o CHANGELOG descrevia só o prazo vencido na resposta do `handover`; corrigido.
+
 ## Lente irmã
 
 Três candidatos, todos aditivos e construídos: receita de CI para `--max-tokens`, `rule` e `allow` no terminal e a
@@ -97,7 +111,7 @@ sugestão de `allow` no `status`. Nenhum substitutivo.
 
 ## Duplicatas
 
-`project_manage action=duplicates`: 0 grupos exatos, 0 quase exatos e 50 pares semânticos a partir de 0,90. Dos pares
+`project_manage action=duplicates`: 0 grupos exatos, 0 quase exatos e 51 pares semânticos (1 já descartado) a partir de 0,90. Dos pares
 listados pela ferramenta, um toca arquivo novo: `swapDaemon` × o `main` de `bench/hook-load.cjs` (0,913), mantido
 porque um troca o daemon e o outro mede os hooks.
 
@@ -107,9 +121,17 @@ porque um troca o daemon e o outro mede os hooks.
 | `renameRetrying` × `renameOverReaders` | unificado: o instalador usa a mesma função com prazo maior |
 | `--version` × `printUpdateNotice` | unificado em `availableUpdate` |
 | `grepCapped` × `grepFilesFirst` | padrão de busca em uma constante |
+| `defaultEndpoint` × `isUserEndpoint`/`usesUserEndpoint` | mantidos: um monta o endpoint com o SID do ambiente, os outros decidem se um nome é o do usuário sem olhar o ambiente |
 | os dois `probeHealth` | mantidos: um devolve pid e versão, o outro o estado para o `status` |
 
 Os demais pares ficam abaixo de 0,95, faixa em que a ferramenta mede 7 acionáveis em 20, e não foram alterados.
+
+## Casos intermitentes do gate
+
+| Caso | Causa | Destino |
+|---|---|---|
+| `hook-sem-espera`: início de sessão sem aviso | a espera pelo daemon mudo dura cerca de 7,7 s contra um orçamento de 8 s; quando termina antes, sem token não há o que avisar | o caso simula partida lenta, e o ramo do atraso fica determinístico |
+| `daemon-swap`: `init` de atualização com status 1, uma vez | não reproduzida em 20 execuções; a saída cortava a linha do motivo | o caso mostra a linha do daemon e o stderr; no mesmo caminho, resposta de `handover` perdida por prazo encerrava o daemon no meio da troca, corrigido com teste |
 
 ## Troca do daemon: sondagem lenta não é pedido perdido
 
