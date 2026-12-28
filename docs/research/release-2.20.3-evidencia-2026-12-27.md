@@ -104,6 +104,30 @@ Das revisões seguintes, até `ed9e472`:
 
 Sobre `ed9e472..6122d68`: um achado baixo, o CHANGELOG descrevia só o prazo vencido na resposta do `handover`; corrigido.
 
+Sobre `7def728..728e8a9`:
+
+| Achado | Destino |
+|---|---|
+| `endpoint-write` não provava que houve disputa pelo arquivo | corrigido: no Windows exige ao menos um rename repetido |
+| a pasta temporária do teste nunca era apagada | corrigido |
+
+Sobre `728e8a9..3144f0d`:
+
+| Achado | Destino |
+|---|---|
+| CHANGELOG e docstring afirmavam um tempo de `spawn` acima do medido | corrigido |
+| 1 s de margem no caso do `handover` | corrigido |
+| o preload do teste ficava no ambiente e no temporário | corrigido |
+
+Sobre `3144f0d..ba63164`:
+
+| Achado | Destino |
+|---|---|
+| a limpeza final podia reprovar a suíte com arquivo preso no Windows | corrigido |
+| espera curta pelo `handover-failed` depois do atraso maior | corrigido |
+
+Esses dois últimos foram validados pela suíte, sem nova rodada de revisor.
+
 ## Lente irmã
 
 Três candidatos, todos aditivos e construídos: receita de CI para `--max-tokens`, `rule` e `allow` no terminal e a
@@ -132,6 +156,7 @@ Os demais pares ficam abaixo de 0,95, faixa em que a ferramenta mede 7 acionáve
 |---|---|---|
 | `hook-sem-espera`: início de sessão sem aviso | a espera pelo daemon mudo dura cerca de 7,7 s contra um orçamento de 8 s; quando termina antes, sem token não há o que avisar | o caso simula partida lenta, e o ramo do atraso fica determinístico |
 | `daemon-swap`: `init` de atualização com status 1, uma vez | não reproduzida em 20 execuções; a saída cortava a linha do motivo | o caso mostra a linha do daemon e o stderr; no mesmo caminho, resposta de `handover` perdida por prazo encerrava o daemon no meio da troca, corrigido com teste |
+| `daemon-handover`: resposta do `handover` perdida (`ok: false, sent: true`) | a resposta esperava o `spawn` do sucessor no laço de eventos; um caso com o `spawn` atrasado dá a mesma assinatura | o daemon responde antes de criar o sucessor |
 
 ## Troca do daemon: sondagem lenta não é pedido perdido
 
