@@ -85,16 +85,31 @@ console.log('\n  [troca do daemon pela cópia]');
 const swapScript = path.join(COPY, 'troca.cjs');
 fs.writeFileSync(swapScript, `let calls = 0;
 const no = () => { calls += 1; return null; };
-require('./lib/daemon-client.cjs').swapDaemon({
+const DC = require('./lib/daemon-client.cjs');
+const endpoint = process.argv[2] || undefined;
+const client = DC.createClient({ connectFn: async () => { calls += 1; return { ok: false }; }, spawnFn: no, claimSpawnFn: () => false });
+const run = process.argv[3] === 'client' ? client.tryDaemon('ping', {}, { endpoint }) : DC.swapDaemon({
+  ...(endpoint ? { endpoint } : {}),
   token: 'x', stopTimeoutMs: 1, bootTimeoutMs: 1, handoverTimeoutMs: 1, killWaitMs: 1,
   connectFn: async () => { calls += 1; return { ok: false }; },
   healthFn: async () => no(), readEndpointFn: no, readEndpointRecordFn: no,
   spawnFn: no, isAliveFn: () => false, killFn: no, sleepFn: async () => {},
-}).then((r) => process.stdout.write(JSON.stringify({ ok: r.ok, error: r.error, calls })));`);
-const swap = spawnSync(process.execPath, ['-r', fakeUser, swapScript], { env: envWithout(), encoding: 'utf8', timeout: 20000, windowsHide: true });
-let swapped = {};
-try { swapped = JSON.parse(swap.stdout); } catch { /* a asserção mostra a saída */ }
-check('sem SID: a troca é recusada sem falar com o daemon', swapped.ok === false && /recusado/.test(swapped.error || '') && swapped.calls === 0, `${swap.stdout} ${swap.stderr}`);
+});
+run.then((r) => process.stdout.write(JSON.stringify({ ok: r.ok, error: r.error, calls })));`);
+const runScript = (args, env) => {
+  const r = spawnSync(process.execPath, ['-r', fakeUser, swapScript, ...args], { env, encoding: 'utf8', timeout: 20000, windowsHide: true });
+  let out = {};
+  try { out = JSON.parse(r.stdout); } catch { /* a asserção mostra a saída */ }
+  return { ...out, said: `${out.error || ''}${r.stderr || ''}`, raw: `${r.stdout} ${r.stderr}` };
+};
+const refused = (r) => r.ok === false && r.calls === 0 && /recusado/.test(r.said);
+const swapped = runScript([], envWithout());
+check('sem SID: a troca é recusada sem falar com o daemon', refused(swapped), swapped.raw);
+const otherEnv = { ...envWithout(), TOKEN_GUARD_SID: `outro-${process.pid}` };
+const swappedByName = runScript([userEndpoint], otherEnv);
+check('troca com o endpoint do usuário explícito: recusada sem falar com o daemon', refused(swappedByName), swappedByName.raw);
+const calledByName = runScript([userEndpoint, 'client'], otherEnv);
+check('cliente com o endpoint do usuário explícito: recusado sem falar com o daemon', refused(calledByName), calledByName.raw);
 
 console.log('\n  [hook da cópia]');
 const payload = { hook_event_name: 'PostToolUse', session_id: 's', cwd: COPY, tool_name: 'Bash', tool_input: { command: 'echo' }, tool_response: { stdout: 'x' } };
