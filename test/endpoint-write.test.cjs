@@ -26,6 +26,18 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-endpoint-write-'));
 const file = path.join(dir, 'daemon-http.json');
 fs.writeFileSync(file, '{}');
 
+let contended = 0;
+const realRenameSync = fs.renameSync;
+fs.renameSync = (...args) => { try { return realRenameSync(...args); } catch (err) { contended++; throw err; } };
+const realRename = fs.promises.rename;
+fs.promises.rename = (...args) => realRename(...args).catch((err) => { contended++; throw err; });
+
+/** Sem um rename recusado, "nenhuma escrita se perdeu" passaria sem ter havido disputa. Só o Windows recusa. */
+function checkContended(label) {
+  check(label, process.platform !== 'win32' || contended > 0, contended);
+  contended = 0;
+}
+
 /**
  * Lê o arquivo em laço fechado até ser morto; o prazo só recolhe o processo se o teste cair.
  * Volta quando o filho já está lendo: sem isso as gravações acabam antes de haver disputa.
@@ -58,6 +70,7 @@ for (let i = 0; i < 30; i++) {
 }
 reader.kill();
 
+checkContended('o leitor disputou o arquivo com as gravações');
 check('nenhuma escrita se perdeu por EPERM/EBUSY', Object.keys(errors).length === 0, errors);
 check('o arquivo termina com JSON válido', Number.isInteger(JSON.parse(fs.readFileSync(file, 'utf8')).port));
 check('não sobra temporário', fs.readdirSync(dir).every((n) => !n.includes('.tg-tmp-')), fs.readdirSync(dir));
@@ -75,11 +88,13 @@ check('não sobra temporário', fs.readdirSync(dir).every((n) => !n.includes('.t
   clearInterval(beat);
   reader2.kill();
 
+  checkContended('o leitor disputou o arquivo com as gravações assíncronas');
   check('nenhuma gravação assíncrona se perdeu', Object.keys(asyncErrors).length === 0, asyncErrors);
   check('o loop de eventos não ficou parado durante a gravação (pior intervalo < 400 ms)', worstGap < 400, worstGap);
   check('o arquivo termina com JSON válido após a gravação assíncrona', Number.isInteger(JSON.parse(fs.readFileSync(file, 'utf8')).port));
   check('não sobra temporário da gravação assíncrona', fs.readdirSync(dir).every((n) => !n.includes('.tg-tmp-')), fs.readdirSync(dir));
 
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   console.log(`\n  endpoint-write: ${pass} passaram · ${fail} falharam`);
   process.exit(fail ? 1 : 0);
 })();

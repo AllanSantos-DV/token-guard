@@ -482,6 +482,13 @@ function launchSuccessor(script, endpoint, httpServer) {
   });
 }
 
+/**
+ * Sobe o daemon: toma o lock, escuta o pipe e serve o hook http. Como sucessor de uma troca, recebe do daemon
+ * anterior o socket de escuta do HTTP antes de assumir o pipe.
+ *
+ * @param {string} [endpointOverride] pipe ou socket a escutar; sem ele, o do usuário.
+ * @returns {import('net').Server} o servidor do pipe.
+ */
 function start(endpointOverride) {
   const endpoint = endpointOverride || defaultEndpoint();
   const lockFile = defaultLockPath(endpoint);
@@ -602,15 +609,21 @@ function start(endpointOverride) {
     });
   }
 
-  // Daemon em pé: entrega o HTTP ao sucessor e só então solta o pipe e sai. Falhando, segue servindo.
   let handingOver = false;
+  /**
+   * Entrega o HTTP ao sucessor e só então solta o pipe e sai; falhando, segue servindo. O sucessor só é criado
+   * depois que a resposta saiu: criar o processo segura o laço de eventos por mais de 1 s no Windows.
+   *
+   * @param {{daemonServerPath?: string}} params daemon-server.cjs da instalação que assume.
+   * @returns {{ok: true, started: true}|{ok: false, error: string}} troca iniciada, ou o motivo da recusa.
+   */
   server.ctx.handover = (params) => {
     const script = params && params.daemonServerPath;
     if (handingOver) return { ok: false, error: 'já há uma troca em andamento' };
     if (!httpServer || !httpServer.listening) return { ok: false, error: 'sem hook http no ar para passar ao sucessor' };
     if (!isDaemonScript(script)) return { ok: false, error: `não é o daemon-server.cjs de uma instalação do token-guard: ${script}` };
     handingOver = true;
-    launchSuccessor(script, endpoint, httpServer).then((r) => {
+    const settle = (r) => {
       if (!r.ok) {
         handingOver = false;
         DL.logLifecycle('handover-failed', { error: r.error });
@@ -630,7 +643,8 @@ function start(endpointOverride) {
         setInterval(() => { if (httpServer.closeIdleConnections) httpServer.closeIdleConnections(); }, 100).unref();
       }, HANDOVER_GRACE_MS);
       setTimeout(() => process.exit(0), HANDOVER_GRACE_MS + HANDOVER_DRAIN_MS);
-    });
+    };
+    setImmediate(() => launchSuccessor(script, endpoint, httpServer).then(settle));
     return { ok: true, started: true };
   };
 
