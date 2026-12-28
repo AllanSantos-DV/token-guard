@@ -7,8 +7,8 @@
 
 ## Em aberto
 
-- CPU saturada a ponto de o `node` levar mais de 10 s para partir: depende do desenho dos hooks.
-- Fora do token-guard: o `skill-engine hook start` saiu `cancelled` (10,5 s) em sessões novas.
+- **Decidido (Jarvis, 27/12):** declared limit of 2.20.3, tied to the single hooks design held since 25/12; not a defect of this version. Caso: CPU saturada a ponto de o `node` levar mais de 10 s para partir.
+- **Decidido (Jarvis, 27/12):** Fora do token-guard: reported to the orchestrator on 27/12, delegated to the skill-engine project. Caso: o `skill-engine hook start` saiu `cancelled` (10,5 s) em sessões novas.
 
 ## Com o escopo
 
