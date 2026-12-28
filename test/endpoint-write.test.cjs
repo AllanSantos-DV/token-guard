@@ -26,16 +26,31 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-endpoint-write-'));
 const file = path.join(dir, 'daemon-http.json');
 fs.writeFileSync(file, '{}');
 
-/** Lê o arquivo em laço fechado até ser morto; o prazo só recolhe o processo se o teste cair. */
-function tightReader() {
-  return spawn(process.execPath, ['-e', `
+/**
+ * Lê o arquivo em laço fechado até ser morto; o prazo só recolhe o processo se o teste cair.
+ * Volta quando o filho já está lendo: sem isso as gravações acabam antes de haver disputa.
+ */
+function tightReader(name) {
+  const reading = path.join(dir, name);
+  const child = spawn(process.execPath, ['-e', `
     const fs = require('fs');
     const end = Date.now() + 60000;
-    while (Date.now() < end) { try { fs.readFileSync(${JSON.stringify(file)}, 'utf8'); } catch { /* escrita em curso */ } }
+    let told = false;
+    while (Date.now() < end) {
+      try { fs.readFileSync(${JSON.stringify(file)}, 'utf8'); } catch { continue; }
+      if (!told) { told = true; fs.writeFileSync(${JSON.stringify(reading)}, ''); }
+    }
   `], { stdio: 'ignore', windowsHide: true });
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  const limit = Date.now() + 30000;
+  while (!fs.existsSync(reading)) {
+    if (Date.now() > limit) { child.kill(); throw new Error('o leitor não começou a ler'); }
+    Atomics.wait(pause, 0, 0, 5);
+  }
+  return child;
 }
 
-const reader = tightReader();
+const reader = tightReader('lendo-1');
 
 const errors = {};
 for (let i = 0; i < 30; i++) {
@@ -48,8 +63,7 @@ check('o arquivo termina com JSON válido', Number.isInteger(JSON.parse(fs.readF
 check('não sobra temporário', fs.readdirSync(dir).every((n) => !n.includes('.tg-tmp-')), fs.readdirSync(dir));
 
 (async () => {
-  const reader2 = tightReader();
-  await new Promise((r) => setTimeout(r, 200));
+  const reader2 = tightReader('lendo-2');
 
   let worstGap = 0;
   let last = Date.now();

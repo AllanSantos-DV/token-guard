@@ -152,4 +152,4 @@ falham e o teste fica vermelho.
 
 ## `endpoint-write`: o teste contava gravações numa janela de tempo
 
-Na suíte completa, a fase assíncrona fez 2 gravações em 1,5 s (piso: 3), sem perder nenhuma. Medição com o leitor em laço fechado, três rodadas de 40 gravações: mediana 47–119 ms, máximo 2,8 s, no máximo 54 das 200 tentativas de rename. O teste passou a fazer um número fixo de gravações (30 síncronas, 15 assíncronas). Com `RENAME_TRIES = 1` ele fica vermelho nas duas fases (EPERM).
+Na suíte completa, a fase assíncrona fez 2 gravações em 1,5 s (piso: 3), sem perder nenhuma. Medição com o leitor em laço fechado, três rodadas de 40 gravações: mediana 47–119 ms, máximo 2,8 s, no máximo 54 das 200 tentativas de rename. O teste passou a fazer um número fixo de gravações (30 síncronas, 15 assíncronas), e cada fase só começa depois que o processo leitor avisa que já está lendo: sem o aviso, as 30 síncronas terminavam antes de haver disputa. Dez execuções normais verdes; dez com `RENAME_TRIES = 1` vermelhas nas duas fases (EPERM).
