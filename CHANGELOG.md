@@ -8,8 +8,8 @@ Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 ## [2.20.3] - 2026-12-27
 
 ### Corrigido
-- **Troca do daemon responde antes de criar o sucessor.** Criar o processo leva mais de 1 s no Windows sob
-  carga e atrasava a resposta além do prazo de quem pediu a troca.
+- **Troca do daemon responde antes de criar o sucessor.** Criar o processo segura o laço de eventos do daemon
+  (até 1,5 s medido no Windows), e a resposta ao pedido de troca esperava por isso.
 - **Os hooks do Claude Code não esperam mais o daemon.** Com o daemon fora do ar, `PreToolUse`, `PostToolUse` e `UserPromptSubmit` decidem em processo na hora e o daemon sobe destacado para a próxima chamada, uma vez só entre sessões simultâneas. Daemon lento (conectou e não respondeu) não é dado como fora do ar: o hook decide local sem subir outro. Medido em repouso, com daemon de pé: `PreToolUse` p50 de 1691 para 341 ms, `PostToolUse` de 1653 para 257 ms, `SessionStart` de 985 para 188 ms (Windows 11, 16 núcleos lógicos, 16 GB; 8 execuções por cenário, máquina carregada).
 - **O hook não fica preso quando o daemon está saindo.** Uma conexão ao daemon em encerramento deixava um pedido de pipe pendente que mantinha o processo do hook vivo por 12 s ou mais, depois da decisão; o harness cortava o hook. Os hooks de comando agora saem assim que entregam a saída.
 - A trava de subida do daemon é criada de forma exclusiva e vale 15 s; marca que não grava não dá direito de subir. Daemon vivo e lento não recebe um candidato por cima. A troca do daemon no início da sessão roda em processo à parte: o hook não a espera além do prazo dele e ela termina mesmo depois de o hook sair. Um `shutdown` recebido no meio da troca sem queda não fecha a porta.

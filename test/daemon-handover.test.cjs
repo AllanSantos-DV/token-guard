@@ -128,15 +128,18 @@ const logLines = () => {
     const cp = require('child_process');
     const real = cp.spawn;
     cp.spawn = function (file, args) {
-      if (Array.isArray(args) && String(args[0]).includes('tg-dead-')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000);
+      if (Array.isArray(args) && String(args[0]).includes('tg-dead-')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 8000);
       return real.apply(this, arguments);
     };
   `);
+  const nodeOptions = process.env.NODE_OPTIONS;
   process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} --require "${slowSpawn.replace(/\\/g, '/')}"`.trim();
 
   // 1 · troca sem queda com processos reais
   const oldDir = copyPackage('0.0.1');
   const oldPid = startDaemon(path.join(oldDir, 'adapters', 'daemon-server.cjs'));
+  // O daemon já herdou o preload, e o sucessor herda dele.
+  if (nodeOptions === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = nodeOptions;
   const up = await waitHealth((h) => h.version === '0.0.1');
   check('antigo sobe e responde o health', up && up.h.pid === oldPid, up);
 
@@ -175,7 +178,7 @@ const logLines = () => {
   fs.mkdirSync(path.join(deadDir, 'adapters'));
   fs.writeFileSync(path.join(deadDir, 'package.json'), JSON.stringify({ name: '@allansantos-dev/token-guard', version: '9.9.9' }));
   fs.writeFileSync(path.join(deadDir, 'adapters', 'daemon-server.cjs'), 'process.exit(3);\n');
-  const accepted = await DC.connectOnce('handover', { daemonServerPath: path.join(deadDir, 'adapters', 'daemon-server.cjs') }, { timeoutMs: 2000 });
+  const accepted = await DC.connectOnce('handover', { daemonServerPath: path.join(deadDir, 'adapters', 'daemon-server.cjs') }, { timeoutMs: 5000 });
   check('handover responde antes de criar o processo sucessor', accepted.ok && accepted.result.started === true, accepted);
   let failedLine = null;
   for (let i = 0; i < 150 && !failedLine; i++) {
@@ -300,6 +303,7 @@ const logLines = () => {
   }
 
   killAll();
+  fs.rmSync(path.dirname(slowSpawn), { recursive: true, force: true });
   console.log(`\n  ${pass} ok, ${fail} falha(s)`);
   process.exit(fail ? 1 : 0);
 })().catch((err) => {

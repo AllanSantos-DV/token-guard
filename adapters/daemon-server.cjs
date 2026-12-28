@@ -612,7 +612,7 @@ function start(endpointOverride) {
   let handingOver = false;
   /**
    * Entrega o HTTP ao sucessor e só então solta o pipe e sai; falhando, segue servindo. O sucessor só é criado
-   * depois que a resposta saiu: criar o processo segura o laço de eventos por mais de 1 s no Windows.
+   * depois que a resposta saiu: criar o processo segura o laço de eventos (até 1,5 s medido no Windows).
    *
    * @param {{daemonServerPath?: string}} params daemon-server.cjs da instalação que assume.
    * @returns {{ok: true, started: true}|{ok: false, error: string}} troca iniciada, ou o motivo da recusa.
