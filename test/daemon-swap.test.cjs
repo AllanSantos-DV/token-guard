@@ -225,6 +225,32 @@ const logLines = () => {
     check('sem token (sem hook http): prova pelo pipe, pela versão', r.ok === true && r.version === '9.9.9' && r.pid === null, r);
   }
 
+  const lostReply = ({ takes }) => {
+    const w = sim({ stubborn: true });
+    const sent = [];
+    const inner = w.opts.connectFn;
+    let taken = false;
+    w.opts.connectFn = async (m) => {
+      sent.push(m);
+      if (m === 'handover') { taken = takes; return { ok: false, sent: true }; }
+      if (taken && m === 'hello') return { ok: true, result: { packageVersion: '9.9.9' } };
+      return inner(m);
+    };
+    const health = w.opts.healthFn;
+    w.opts.healthFn = async () => (taken ? { pid: 33, version: '9.9.9' } : health());
+    return { ...w, sent };
+  };
+  {
+    const w = lostReply({ takes: true });
+    const r = await DC.swapDaemon(w.opts);
+    check('resposta do handover perdida e sucessor no ar: troca sem shutdown nem encerramento forçado', r.ok && r.handover === true && r.pid === 33 && !w.sent.includes('shutdown') && !w.killed.length, { r, sent: w.sent, killed: w.killed });
+  }
+  {
+    const w = lostReply({ takes: false });
+    const r = await DC.swapDaemon(w.opts);
+    check('resposta do handover perdida e nenhum sucessor: depois do prazo cai no encerramento', r.ok && !r.handover && w.sent.includes('shutdown') && Boolean(r.handoverFallback), { r, sent: w.sent });
+  }
+
   // 7 · limpeza do daemon dos casos 4/5 antes do init
   await DC.shutdownDaemon();
   for (let i = 0; i < 50 && alive(same.pid); i++) await sleep(100);
@@ -250,12 +276,13 @@ const logLines = () => {
       windowsHide: true, env: { ...process.env, TOKEN_GUARD_NO_DAEMON_SWAP: '0' },
     });
     let stdout = '';
+    let stderr = '';
     c.stdout.on('data', (d) => { stdout += d; });
-    c.stderr.on('data', () => {});
-    c.on('close', (status) => resolve({ status, stdout }));
+    c.stderr.on('data', (d) => { stderr += d; });
+    c.on('close', (status) => resolve({ status, stdout, stderr }));
   });
   const { out: i2, worst: worst2 } = await outageDuring(runInitAsync, ep1.port);
-  check('init 2 (atualização por cima) sai 0 e troca o processo', i2.status === 0 && /o antigo \(pid \d+\) saiu/.test(i2.stdout), { status: i2.status, out: i2.stdout.slice(-500) });
+  check('init 2 (atualização por cima) sai 0 e troca o processo', i2.status === 0 && /o antigo \(pid \d+\) saiu/.test(i2.stdout), { status: i2.status, motivo: i2.stdout.split(/\r?\n/).filter((l) => /\[daemon\]|ERRO|AVISO|falh/i.test(l)), err: i2.stderr.slice(-600) });
   const h2 = await waitHealth((h) => h.version === VERSION && h1 && h.pid !== h1.h.pid);
   check('depois do init 2 responde um pid novo, na versão instalada', !!h2 && await waitDead(h1.h.pid), h2);
   check('janela medida durante o init 2 em segundos', worst2 < 15000, worst2);

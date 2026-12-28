@@ -134,9 +134,12 @@ async function main() {
   const pipeSs = defaultEndpoint().replace(/token-guard-.*/, `token-guard-${sidSs}`);
   const stubSs = net.createServer((sock) => { sock.on('data', () => {}); sock.on('error', () => {}); });
   await new Promise((res, rej) => { stubSs.once('error', rej); stubSs.listen(pipeSs, res); });
+  // A espera pelo daemon mudo dura quase o orçamento inteiro: a partida lenta garante que o prazo vence antes.
+  const slowStart = path.join(work, 'partida-lenta.cjs');
+  fs.writeFileSync(slowStart, 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);');
   const t0 = Date.now();
   const ss = await new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join(ROOT, 'adapters', 'session-start.cjs'), '--hook-origin=token-guard'], {
+    const child = spawn(process.execPath, ['-r', slowStart, path.join(ROOT, 'adapters', 'session-start.cjs'), '--hook-origin=token-guard'], {
       env: sidEnv(sidSs), cwd: ROOT, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
     });
     let out = '';
