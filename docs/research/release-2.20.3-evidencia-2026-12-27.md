@@ -149,3 +149,7 @@ uma por vez, com a sondagem instrumentada e as chamadas síncronas dos daemons c
 O token é lido na subida do daemon, não a cada pedido. O prazo da sondagem do teste passou a ser o do hook http
 (10 s). Controle manual, fora da suíte: com um preload que força `handover: false` em `swapDaemon`, 50 sondagens
 falham e o teste fica vermelho.
+
+## `endpoint-write`: o teste contava gravações numa janela de tempo
+
+Na suíte completa, a fase assíncrona fez 2 gravações em 1,5 s (piso: 3), sem perder nenhuma. Medição com o leitor em laço fechado, três rodadas de 40 gravações: mediana 47–119 ms, máximo 2,8 s, no máximo 54 das 200 tentativas de rename. O teste passou a fazer um número fixo de gravações (30 síncronas, 15 assíncronas). Com `RENAME_TRIES = 1` ele fica vermelho nas duas fases (EPERM).
