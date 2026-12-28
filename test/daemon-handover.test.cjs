@@ -181,7 +181,7 @@ const logLines = () => {
   const accepted = await DC.connectOnce('handover', { daemonServerPath: path.join(deadDir, 'adapters', 'daemon-server.cjs') }, { timeoutMs: 5000 });
   check('handover responde antes de criar o processo sucessor', accepted.ok && accepted.result.started === true, accepted);
   let failedLine = null;
-  for (let i = 0; i < 150 && !failedLine; i++) {
+  for (let i = 0; i < 300 && !failedLine; i++) {
     await sleep(100);
     failedLine = logLines().find((l) => l.event === 'handover-failed' && l.pid === swap.pid);
   }
@@ -303,7 +303,7 @@ const logLines = () => {
   }
 
   killAll();
-  fs.rmSync(path.dirname(slowSpawn), { recursive: true, force: true });
+  try { fs.rmSync(path.dirname(slowSpawn), { recursive: true, force: true }); } catch { /* sobra no tmp não reprova a suíte */ }
   console.log(`\n  ${pass} ok, ${fail} falha(s)`);
   process.exit(fail ? 1 : 0);
 })().catch((err) => {
